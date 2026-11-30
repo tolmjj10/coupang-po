@@ -47,6 +47,7 @@ def clean_name(raw):
     if not raw: return ""
     s = str(raw).split("\n")[0].strip()
     s = re.sub(r"\s*[\(（][A-Z0-9\-]+[\)）]\s*$", "", s).strip()
+    s = re.sub(r"\s+[A-Z][A-Z0-9\-]*\d[A-Z0-9\-]*$", "", s).strip()
     s = re.sub(r"\s*무료제공분\s*$", "", s).strip()
     return s
 
