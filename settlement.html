@@ -1447,7 +1447,7 @@ function distributeCampCost(campId, totalRawCost, campCat) {
   const n = viids.length;
   const base = Math.floor(totalRawCost / n);
   const rem = totalRawCost - base * n;
-  const pickIdx = rem > 0 ? (n - 1 - (Math.abs(Number(campId) || 0) % n)) : -1;
+  const pickIdx = rem > 0 ? (Math.abs(Number(campId) || 0) % n) : -1;
   const v2s = maps.month_viid2sku || {};
   for (let i = 0; i < n; i++) {
     const v = viids[i];
