@@ -583,8 +583,20 @@ function ppmSave() {
 }
 
 async function ppmParseCsv(file) {
-  const text = await file.text();
-  const parsed = Papa.parse(text.replace(/^﻿/, ''), { header: false, skipEmptyLines: true });
+  // 쿠팡 WING SALES_ANALYSIS CSV는 CP949(EUC-KR) + 탭 구분. UTF-8 BOM 있는 경우도 지원.
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let text;
+  // UTF-8 BOM(0xEF 0xBB 0xBF) 체크
+  if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+    text = new TextDecoder('utf-8').decode(bytes.subarray(3));
+  } else {
+    // CP949 디코더 시도, 실패시 UTF-8
+    try { text = new TextDecoder('euc-kr').decode(bytes); }
+    catch { text = new TextDecoder('utf-8').decode(bytes); }
+  }
+  // 탭 구분자 명시 (파일이 TSV 형식)
+  const parsed = Papa.parse(text, { header: false, skipEmptyLines: true, delimiter: '\t' });
   const rows = parsed.data;
   // byMonth[YYYY-MM][sku] = { name, cat, brand, qty, amv, gmv }
   const byMonth = {};
