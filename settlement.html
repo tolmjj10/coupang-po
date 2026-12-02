@@ -434,11 +434,6 @@
     <div class="map-info" id="map-info">매핑 로드 중…</div>
   </header>
 
-  <div class="sub-tabs" id="sub-tabs" hidden>
-    <div class="sub-tab active" data-view="monthly">월별정산</div>
-    <div class="sub-tab" data-view="ppm">PPM</div>
-  </div>
-
   <div id="view-monthly">
   <div class="month-bar" id="month-bar">
     <!-- 월별 탭 JS 렌더 -->
@@ -561,15 +556,11 @@
 /* ─────────── 하위 탭 토글 ─────────── */
 function setSettlementView(view) {
   if (view !== 'monthly' && view !== 'ppm') return;
-  document.querySelectorAll('#sub-tabs .sub-tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
   const mv = document.getElementById('view-monthly'); if (mv) mv.hidden = (view !== 'monthly');
   const pv = document.getElementById('view-ppm'); if (pv) pv.hidden = (view !== 'ppm');
-  // 내부 하위 탭 바 자체도 PPM 뷰에서는 상단 네비 서브바가 있으니 숨겨도 되는데, 일단 유지
   if (view === 'ppm') ppmRender();
 }
-document.querySelectorAll('#sub-tabs .sub-tab').forEach(el => {
-  el.addEventListener('click', () => setSettlementView(el.dataset.view));
-});
+// 상위 index.html의 헤더 드롭다운(월별정산/PPM)이 postMessage로 뷰를 전환함
 window.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'setView') setSettlementView(e.data.view);
 });
