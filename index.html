@@ -500,8 +500,17 @@
       </div>
     </div>
 
-    <!-- 정산 -->
-    <div class="nav-item" data-target="settlement"><span>정산</span></div>
+    <!-- 정산 ▾ (월별정산, PPM) -->
+    <div class="nav-group" data-group="settlement">
+      <div class="nav-item nav-trigger">
+        <span>정산</span>
+        <svg class="nav-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="nav-dropdown">
+        <div class="nav-item" data-target="settlement" data-view="monthly"><span>월별정산</span></div>
+        <div class="nav-item" data-target="settlement" data-view="ppm"><span>PPM</span></div>
+      </div>
+    </div>
 
     <!-- 우측 상단 변경 이력 -->
     <button type="button" class="changelog-btn" id="changelog-btn" title="변경 이력 열기">
@@ -632,7 +641,7 @@
   document.querySelectorAll('.nav-group').forEach(g => {
     const name = g.dataset.group;
     const items = [...g.querySelectorAll('.nav-dropdown .nav-item[data-target]')]
-      .map(el => ({ target: el.dataset.target, label: el.textContent.trim() }));
+      .map(el => ({ target: el.dataset.target, view: el.dataset.view || '', label: el.textContent.trim() }));
     GROUPS[name] = items;
   });
   const groupOfTarget = (t) => {
@@ -644,9 +653,18 @@
 
   // 현재 서브바에 표시 중인 그룹 (사용자가 트리거만 눌러 열어둔 경우 포함)
   let visibleGroup = null;
+  let activeView = '';   // 같은 target 안에서 하위 뷰 구분 (예: settlement/monthly vs settlement/ppm)
   const subbar = document.getElementById('subbar');
 
-  function renderSubbar(groupName, activeTarget) {
+  function postViewToFrame(target, view) {
+    const f = frames[target];
+    if (!f || !view) return;
+    const send = () => { try { f.contentWindow && f.contentWindow.postMessage({ type: 'setView', view }, '*'); } catch(e) {} };
+    if (f.src) send();
+    else f.addEventListener('load', send, { once: true });
+  }
+
+  function renderSubbar(groupName, activeTarget, activeViewArg) {
     if (!groupName) {
       subbar.classList.remove('show');
       subbar.innerHTML = '';
@@ -654,8 +672,14 @@
       return;
     }
     const items = GROUPS[groupName] || [];
+    const curView = activeViewArg || '';
+    const isActive = (it) => {
+      if (it.target !== activeTarget) return false;
+      if (!it.view) return !curView;        // 뷰 없는 단일 항목
+      return it.view === curView;
+    };
     subbar.innerHTML = items.map(it =>
-      `<div class="sub-item ${it.target === activeTarget ? 'active' : ''}" data-target="${it.target}">${it.label}</div>`
+      `<div class="sub-item ${isActive(it) ? 'active' : ''}" data-target="${it.target}"${it.view ? ` data-view="${it.view}"` : ''}>${it.label}</div>`
     ).join('');
     subbar.classList.add('show');
     // 트리거 버튼의 가로 위치에 맞춰 좌측 패딩 설정 → 서브 항목이 상단 트리거 바로 아래 정렬
@@ -669,7 +693,7 @@
     subbar.querySelectorAll('.sub-item').forEach(el => {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        showTarget(el.dataset.target);
+        showTarget(el.dataset.target, el.dataset.view || '');
       });
     });
   }
@@ -681,7 +705,8 @@
     document.querySelectorAll('.nav-group.subbar-open').forEach(g => g.classList.remove('subbar-open'));
   }
 
-  function showTarget(target) {
+  function showTarget(target, view) {
+    if (typeof view === 'string') activeView = view;
     // 상단바 상위 nav-item active 토글
     document.querySelectorAll('.topbar > .nav-item[data-target]').forEach(i =>
       i.classList.toggle('active', i.dataset.target === target));
@@ -696,12 +721,13 @@
     // 서브바가 열려 있고 네비 대상이 같은 그룹의 자식이면 서브바를 유지하고 active 갱신
     // 그 외에는 서브바를 닫음
     if (targetGroup && visibleGroup === targetGroup) {
-      renderSubbar(targetGroup, target);
+      renderSubbar(targetGroup, target, activeView);
     } else {
       closeSubbar();
     }
 
     if (target && target !== 'changelog') ensureLoaded(target);
+    if (activeView) postViewToFrame(target, activeView);
     Object.entries(frames).forEach(([k, f]) => f.classList.toggle('active', k === target));
     const isChangelog = target === 'changelog';
     document.getElementById('changelog-view').classList.toggle('active', isChangelog);
@@ -735,7 +761,7 @@
       } else {
         visibleGroup = name;
         const currentHash = (location.hash || '').replace('#','');
-        renderSubbar(name, currentHash);
+        renderSubbar(name, currentHash, activeView);
         document.querySelectorAll('.nav-group').forEach(g =>
           g.classList.toggle('subbar-open', g.dataset.group === visibleGroup));
       }
