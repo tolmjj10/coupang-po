@@ -1234,7 +1234,8 @@ function aggregate() {
   if (ncNonBrandRaw > 0) nonBrandRaw += ncNonBrandRaw;
   // BPA 중 nonBrand 키워드(뉴트리/삼대오백/온살 등) 매칭분도 nonBrandRaw에 합산 (브랜드 카드/기타광고 제외)
   if (bpaNonBrandRaw > 0) nonBrandRaw += bpaNonBrandRaw;
-  const ncVat = Math.round(ncRawTotal * 1.1);
+  // 기타광고 표시용 nc = 전체 nc raw에서 nonBrand 키워드 매칭분 제외 (오아+보아만)
+  const ncVat = Math.round(Math.max(0, ncRawTotal - ncNonBrandRaw) * 1.1);
   window.cpcBilled = { totalRaw: billedTotalRaw, totalVat: billedTotalVat, nonBrandRaw, bpaRaw: bpaRawTotal, bpaVat, ncRaw: ncRawTotal, ncVat };
   window.settlementDebug = {
     billedTotalRaw, billedTotalVat, nonBrandRaw, bpaRaw: bpaRawTotal, bpaVat,
