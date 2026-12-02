@@ -1207,7 +1207,11 @@ function aggregate() {
     }
     const dist = distributeCampCost(row.camp_id, row.cost, cat);
     for (const [sku, cost] of Object.entries(dist)) {
-      skuEnsure(sku, effBrand ? { brand: effBrand } : undefined).cpc += cost;
+      const d = skuEnsure(sku, effBrand ? { brand: effBrand } : undefined);
+      // 캠페인명 기준 브랜드는 SKU 라벨·이름 추론보다 우선 — 쿠폰 등 선등록돼도 덮어씀.
+      // 예: [보아르] 플라미오히터 캠페인의 VIID가 오아 라벨 SKU로 가도 보아르로 집계.
+      if (effBrand && d.brand !== effBrand) d.brand = effBrand;
+      d.cpc += cost;
     }
   }
   // 전역에 billed 총액 저장 (renderBrands에서 오아+보아르 CPC 총액 계산에 사용)
