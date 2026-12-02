@@ -859,6 +859,7 @@ function parseCPC(wb) {
   const byCamp = {};
   let billedRaw = 0, billedVat = 0;
   let bpaTotalRaw = 0;
+  let bpaNonBrandRaw = 0;  // BPA 중 nonBrand 키워드(뉴트리/삼대오백/온살 등) 매칭분 — 기타광고/브랜드 카드 제외
   let ncTotalRaw = 0;  // PA 중 광고목표에 '신규' 포함 (신규 구매 고객) — SKU 분배 제외, 기타광고로 합산
   let ncNonBrandRaw = 0;  // 신규 캠페인 중 nonBrand 키워드 매칭분 (브랜드 카드 제외)
   for (let i = 1; i < aoa.length; i++) {
@@ -879,8 +880,14 @@ function parseCPC(wb) {
     const cost = Number(r[16]) || 0;
     if (!cost) continue;
     if (adType === 'BPA') {
-      bpaTotalRaw += cost;
-      continue;  // BPA 캠페인은 SKU 분배 대상에서 제외 (기타광고로 합산)
+      // BPA 중 nonBrand 키워드(뉴트리/삼대오백/온살/매시브/루메아카이브 등) 매칭분은
+      // 기타광고(bpaTotalRaw)로 합산하지 않고 nonBrand로 분리 → 브랜드 카드 광고비 총액에서도 제외.
+      if (EXCLUDED_BRAND_KEYWORDS.some(k => campName.includes(k))) {
+        bpaNonBrandRaw += cost;
+      } else {
+        bpaTotalRaw += cost;
+      }
+      continue;  // BPA 캠페인은 SKU 분배 대상에서 제외
     }
     if (adGoal.includes('신규')) {
       ncTotalRaw += cost;
@@ -908,9 +915,10 @@ function parseCPC(wb) {
     file_billed_vat: billedVat,
     cpc_raw_sum: cpcRawSum,
     bpa_total_raw: bpaTotalRaw,
+    bpa_nonbrand_raw: bpaNonBrandRaw,
     nc_total_raw: ncTotalRaw,
     nc_nonbrand_raw: ncNonBrandRaw,
-    parser_version: 'v5-nc-nonbrand',  // nc nonBrand 분리
+    parser_version: 'v6-bpa-nonbrand',  // BPA nonBrand 분리
   };
   return [sentinel, ...rows];
 }
@@ -1146,7 +1154,8 @@ function aggregate() {
   // CPC: 카테별 + SKU별 동시 집계
   let cpcMatched = 0, cpcUnmatched = 0, totalRawCost = 0;
   let billedTotalRaw = 0, billedTotalVat = 0;
-  let bpaRawTotal = 0;  // 파일1 BPA(인지도 등) raw 합 — 오아+보아르 광고비에 합산
+  let bpaRawTotal = 0;  // 파일1 BPA(인지도 등) raw 합 — 오아+보아르 광고비에 합산 (nonBrand 키워드 매칭분 제외됨)
+  let bpaNonBrandRaw = 0;  // BPA 중 nonBrand 키워드 매칭분 — 기타광고/브랜드 카드에서 제외
   let ncRawTotal = 0;  // 신규 구매 고객 광고(PA) raw 합 — 기타광고로 합산
   let nonBrandRaw = 0;  // brandOf='' 캠페인 raw 합 (브랜드 카드 총액 차감용)
   const _dbgNonBrand = [];  // 디버그: 비-브랜드 캠페인 내역
@@ -1173,6 +1182,9 @@ function aggregate() {
       billedTotalRaw += Number(row.billed_raw) || 0;
       billedTotalVat += Number(row.billed_vat) || 0;
       bpaRawTotal += Number(row.bpa_total_raw) || 0;
+      if (row.bpa_nonbrand_raw !== undefined) {
+        bpaNonBrandRaw += Number(row.bpa_nonbrand_raw) || 0;
+      }
       if (row.nc_total_raw !== undefined) {
         ncRawTotal += Number(row.nc_total_raw) || 0;
         _ncFromSentinel = true;
@@ -1220,6 +1232,8 @@ function aggregate() {
   }
   // 신규 중 nonBrand 키워드 매칭분을 nonBrandRaw에 합산 (브랜드 카드에서 제외)
   if (ncNonBrandRaw > 0) nonBrandRaw += ncNonBrandRaw;
+  // BPA 중 nonBrand 키워드(뉴트리/삼대오백/온살 등) 매칭분도 nonBrandRaw에 합산 (브랜드 카드/기타광고 제외)
+  if (bpaNonBrandRaw > 0) nonBrandRaw += bpaNonBrandRaw;
   const ncVat = Math.round(ncRawTotal * 1.1);
   window.cpcBilled = { totalRaw: billedTotalRaw, totalVat: billedTotalVat, nonBrandRaw, bpaRaw: bpaRawTotal, bpaVat, ncRaw: ncRawTotal, ncVat };
   window.settlementDebug = {
