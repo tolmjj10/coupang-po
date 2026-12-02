@@ -574,6 +574,13 @@ let ppmActiveView = 'sku';
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브'];
 
 function ppmLoad() {
+  // 1회성 wipe: 깨진 파싱 결과 삭제 (TSV/CP949 파서 수정 전 업로드분)
+  const WIPE_MARK = 'ppm_wipe_tsv_fix_v1';
+  if (!localStorage.getItem(WIPE_MARK)) {
+    localStorage.removeItem(PPM_LS);
+    localStorage.removeItem(PPM_ACTIVE_LS);
+    localStorage.setItem(WIPE_MARK, 'done');
+  }
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
   ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
 }
