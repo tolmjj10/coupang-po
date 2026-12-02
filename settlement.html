@@ -386,6 +386,45 @@
   }
   .deduct-panel .dp-final .dp-final-v.ok  { color: var(--profit); }
   .deduct-panel .dp-final .dp-final-v.neg { color: var(--neg); }
+
+  /* 하위 탭 (월별정산 / PPM) */
+  .sub-tabs {
+    display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px; user-select: none;
+    margin: 0 0 14px;
+  }
+  .sub-tab {
+    font-size: 12.5px; font-weight: 600; padding: 7px 18px; border-radius: 7px;
+    cursor: pointer; color: var(--text-hint); transition: background .12s, color .12s;
+  }
+  .sub-tab:hover { color: var(--text); }
+  .sub-tab.active { background: var(--accent); color: #fff; }
+  .ppm-empty {
+    padding: 80px 20px; text-align: center; color: var(--text-hint);
+    font-size: 13px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  table.ppm {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  table.ppm th, table.ppm td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+  table.ppm th { background: #faf7f4; color: var(--text-hint); font-weight: 600; position: sticky; top: 0; z-index: 2; }
+  table.ppm th.left, table.ppm td.left { text-align: left; }
+  table.ppm td.name { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.ppm tbody tr:hover { background: #fdfbf9; }
+  table.ppm tfoot td { font-weight: 700; background: #faf7f4; border-top: 2px solid var(--border-strong); }
+  table.ppm .cat-group td.left { font-weight: 700; color: var(--accent-dark); background: #f7f2ec; }
+  .ppm-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .ppm-head .lhs { font-size: 13px; font-weight: 700; }
+  .ppm-head .rhs { font-size: 11.5px; color: var(--text-hint); }
+  .ppm-head .cnt { color: var(--accent-dark); font-weight: 700; }
+  #ppm-result { padding: 0; overflow: auto; max-height: calc(100vh - 340px); }
+  #ppm-result.has-data .empty { display: none; }
 </style>
 </head>
 <body>
@@ -395,6 +434,12 @@
     <div class="map-info" id="map-info">매핑 로드 중…</div>
   </header>
 
+  <div class="sub-tabs" id="sub-tabs" hidden>
+    <div class="sub-tab active" data-view="monthly">월별정산</div>
+    <div class="sub-tab" data-view="ppm">PPM</div>
+  </div>
+
+  <div id="view-monthly">
   <div class="month-bar" id="month-bar">
     <!-- 월별 탭 JS 렌더 -->
     <div class="spacer"></div>
@@ -478,7 +523,336 @@
   <div class="result-box" id="result-sku" hidden></div>
   <div id="result-returns"></div>
   <div id="result-brands"></div>
+  </div><!-- /view-monthly -->
+
+  <div id="view-ppm" hidden>
+    <div class="month-bar" id="ppm-month-bar"></div>
+
+    <div class="drops" style="grid-template-columns: 1fr;">
+      <div class="drop salesanalysis" id="ppm-drop" style="padding:22px 16px 14px;">
+        <div class="drop-tag">일간종합성과지표 <span class="drop-path-inline">애널리틱스 › 판매분석 › 일간종합성과지표 · <b>기간: 한 달로 설정</b></span></div>
+        <div class="drop-title">일간종합성과지표 CSV</div>
+        <div class="drop-hint">A00065399_SALES_ANALYSIS_…csv</div>
+        <div class="drop-file" id="ppm-file" hidden></div>
+        <button class="drop-undo" type="button" title="현재 월 데이터 삭제">×</button>
+        <input type="file" accept=".csv" multiple />
+      </div>
+    </div>
+
+    <div class="sub-tabs" id="ppm-view-tabs" style="margin-top:4px;">
+      <div class="sub-tab active" data-pview="sku">SKU별</div>
+      <div class="sub-tab" data-pview="cat">카테고리별</div>
+      <div class="sub-tab" data-pview="oa">오아</div>
+      <div class="sub-tab" data-pview="boar">보아르</div>
+    </div>
+
+    <div id="ppm-result" class="result-box">
+      <div class="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/>
+        </svg>
+        <div>일간종합성과지표 CSV를 업로드하면 월별 SKU 평균가(AMV÷수량)를 집계합니다.</div>
+      </div>
+    </div>
+  </div>
 </div>
+
+<script>
+/* ─────────── 하위 탭 토글 ─────────── */
+function setSettlementView(view) {
+  if (view !== 'monthly' && view !== 'ppm') return;
+  document.querySelectorAll('#sub-tabs .sub-tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  const mv = document.getElementById('view-monthly'); if (mv) mv.hidden = (view !== 'monthly');
+  const pv = document.getElementById('view-ppm'); if (pv) pv.hidden = (view !== 'ppm');
+  // 내부 하위 탭 바 자체도 PPM 뷰에서는 상단 네비 서브바가 있으니 숨겨도 되는데, 일단 유지
+  if (view === 'ppm') ppmRender();
+}
+document.querySelectorAll('#sub-tabs .sub-tab').forEach(el => {
+  el.addEventListener('click', () => setSettlementView(el.dataset.view));
+});
+window.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'setView') setSettlementView(e.data.view);
+});
+
+/* ─────────── PPM 탭 ─────────── */
+const PPM_LS = 'ppm_store_v1';
+const PPM_ACTIVE_LS = 'ppm_active_month';
+let ppmStore = {};                                // { 'YYYY-MM': { sku: {name, cat, brand, qty, amv, gmv} } }
+let ppmActiveMonth = null;
+let ppmActiveView = 'sku';
+const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브'];
+
+function ppmLoad() {
+  try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
+  ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
+}
+function ppmSave() {
+  try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
+  if (ppmActiveMonth) localStorage.setItem(PPM_ACTIVE_LS, ppmActiveMonth);
+}
+
+async function ppmParseCsv(file) {
+  const text = await file.text();
+  const parsed = Papa.parse(text.replace(/^﻿/, ''), { header: false, skipEmptyLines: true });
+  const rows = parsed.data;
+  // byMonth[YYYY-MM][sku] = { name, cat, brand, qty, amv, gmv }
+  const byMonth = {};
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || r.length < 17) continue;
+    const date = String(r[0] || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}/.test(date)) continue;
+    const ym = date.slice(0, 7);
+    const sku = String(r[3] || '').trim();
+    if (!sku) continue;
+    const name = String(r[4] || '').trim();
+    const cat = String(r[8] || '').trim();
+    const brand = String(r[11] || '').trim();
+    const gmv = Number(r[12]) || 0;
+    const qty = Number(r[13]) || 0;
+    const amv = Number(r[16]) || 0;
+    if (!byMonth[ym]) byMonth[ym] = {};
+    if (!byMonth[ym][sku]) byMonth[ym][sku] = { name, cat, brand, qty: 0, amv: 0, gmv: 0 };
+    const o = byMonth[ym][sku];
+    o.qty += qty; o.amv += amv; o.gmv += gmv;
+    if (name && !o.name) o.name = name;
+    if (cat && !o.cat) o.cat = cat;
+    if (brand && !o.brand) o.brand = brand;
+  }
+  return byMonth;
+}
+
+async function ppmHandleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name));
+  if (!files.length) return;
+  let addedMonths = new Set();
+  for (const f of files) {
+    try {
+      const byMonth = await ppmParseCsv(f);
+      for (const [ym, skuMap] of Object.entries(byMonth)) {
+        if (!ppmStore[ym]) ppmStore[ym] = {};
+        for (const [sku, v] of Object.entries(skuMap)) {
+          if (!ppmStore[ym][sku]) ppmStore[ym][sku] = { ...v };
+          else {
+            const t = ppmStore[ym][sku];
+            t.qty += v.qty; t.amv += v.amv; t.gmv += v.gmv;
+            if (v.name && !t.name) t.name = v.name;
+            if (v.cat && !t.cat) t.cat = v.cat;
+            if (v.brand && !t.brand) t.brand = v.brand;
+          }
+        }
+        addedMonths.add(ym);
+      }
+    } catch (e) { console.warn('PPM 파싱 실패', f.name, e); }
+  }
+  if (addedMonths.size) {
+    // 최신 월로 active 이동
+    const latest = Array.from(addedMonths).sort().pop();
+    ppmActiveMonth = latest;
+  }
+  ppmSave();
+  ppmRender();
+}
+
+function ppmRenderMonthBar() {
+  const bar = document.getElementById('ppm-month-bar');
+  const months = (typeof monthList === 'function') ? monthList() : [];
+  if (!ppmActiveMonth) {
+    const stored = Object.keys(ppmStore).sort();
+    ppmActiveMonth = stored.length ? stored[stored.length - 1] : (months[months.length - 1] || null);
+  }
+  const tabsHtml = months.map(m => {
+    const has = !!ppmStore[m];
+    const cls = (ppmActiveMonth === m ? 'active' : '') + (has ? ' has-data' : '');
+    return `<button class="mtab ${cls}" data-ym="${m}">${m}</button>`;
+  }).join('');
+  const allHasData = Object.keys(ppmStore).length > 0;
+  const allCls = (ppmActiveMonth === 'ALL' ? 'active' : '') + (allHasData ? ' has-data' : '');
+  const allTab = `<button class="mtab all ${allCls}" data-ym="ALL">전체</button>`;
+  bar.innerHTML = tabsHtml + allTab;
+  bar.querySelectorAll('.mtab').forEach(b => {
+    b.addEventListener('click', () => { ppmActiveMonth = b.dataset.ym; ppmSave(); ppmRender(); });
+  });
+}
+
+function ppmAggregateAll() {
+  const out = {};
+  for (const sm of Object.values(ppmStore)) {
+    for (const [sku, v] of Object.entries(sm)) {
+      if (!out[sku]) out[sku] = { name: v.name, cat: v.cat, brand: v.brand, qty: 0, amv: 0, gmv: 0 };
+      out[sku].qty += v.qty; out[sku].amv += v.amv; out[sku].gmv += v.gmv;
+      if (v.name && !out[sku].name) out[sku].name = v.name;
+      if (v.cat && !out[sku].cat) out[sku].cat = v.cat;
+      if (v.brand && !out[sku].brand) out[sku].brand = v.brand;
+    }
+  }
+  return out;
+}
+
+function ppmIsExcluded(brand, name) {
+  const s = `${brand || ''} ${name || ''}`;
+  return PPM_EXCLUDED_BRANDS.some(k => s.includes(k));
+}
+
+function ppmRenderTable() {
+  const box = document.getElementById('ppm-result');
+  const hasAnyData = Object.keys(ppmStore).length > 0;
+  const monthMap = (ppmActiveMonth === 'ALL')
+    ? (hasAnyData ? ppmAggregateAll() : null)
+    : (ppmActiveMonth ? ppmStore[ppmActiveMonth] : null);
+  if (!monthMap) {
+    box.classList.remove('has-data');
+    box.innerHTML = `<div class="empty"><div>선택한 월에 데이터가 없습니다. CSV를 업로드하세요.</div></div>`;
+    return;
+  }
+  box.classList.add('has-data');
+  const entries = Object.entries(monthMap).map(([sku, v]) => ({ sku, ...v }));
+  const view = ppmActiveView;
+  const mg = (sku) => (marginMap && marginMap[sku]) || null;
+  const priceOf = (sku) => { const m = mg(sku); return m ? m.price : 0; };
+  const fmtWonLocal = (n) => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('ko-KR');
+
+  let filtered = entries;
+  if (view === 'oa')   filtered = entries.filter(e => (e.brand === '오아') && !ppmIsExcluded(e.brand, e.name));
+  if (view === 'boar') filtered = entries.filter(e => (e.brand === '보아르') && !ppmIsExcluded(e.brand, e.name));
+
+  if (view === 'cat') {
+    // 카테별 집계
+    const byCat = {};
+    for (const e of entries) {
+      if (ppmIsExcluded(e.brand, e.name)) continue;
+      const k = e.cat || '(미분류)';
+      if (!byCat[k]) byCat[k] = { qty: 0, amv: 0, n: 0 };
+      byCat[k].qty += e.qty; byCat[k].amv += e.amv; byCat[k].n += 1;
+    }
+    const rows = Object.entries(byCat).map(([cat, v]) => ({ cat, ...v, avg: v.qty ? v.amv / v.qty : 0 }));
+    rows.sort((a, b) => b.amv - a.amv);
+    const totQty = rows.reduce((s, r) => s + r.qty, 0);
+    const totAmv = rows.reduce((s, r) => s + r.amv, 0);
+    box.innerHTML = `
+      <div class="ppm-head">
+        <div class="lhs">카테고리별 · <span class="cnt">${rows.length}개</span></div>
+        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원</div>
+      </div>
+      <table class="ppm">
+        <thead><tr>
+          <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>평균가×판매수량 (AMV)</th>
+        </tr></thead>
+        <tbody>${rows.map(r => `
+          <tr>
+            <td class="left">${esc(r.cat)}</td>
+            <td>${r.n}</td>
+            <td>${r.qty.toLocaleString()}</td>
+            <td>${fmtWonLocal(r.avg)}</td>
+            <td>${fmtWonLocal(r.amv)}</td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr>
+          <td class="left">합계</td><td></td><td>${totQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(totAmv)}</td>
+        </tr></tfoot>
+      </table>`;
+    return;
+  }
+
+  // SKU 모드 (sku/oa/boar 공통)
+  if (view === 'sku') filtered = entries.filter(e => !ppmIsExcluded(e.brand, e.name));
+  const rows = filtered.map(e => ({
+    sku: e.sku, name: e.name, cat: e.cat, brand: e.brand,
+    price: priceOf(e.sku),
+    qty: e.qty, amv: e.amv,
+    avg: e.qty ? e.amv / e.qty : 0,
+  }));
+
+  // 카테별로 그룹핑해서 표기
+  const groupByCat = {};
+  for (const r of rows) {
+    const k = r.cat || '(미분류)';
+    if (!groupByCat[k]) groupByCat[k] = [];
+    groupByCat[k].push(r);
+  }
+  const catKeys = Object.keys(groupByCat).sort((a, b) => {
+    const sumA = groupByCat[a].reduce((s, x) => s + x.amv, 0);
+    const sumB = groupByCat[b].reduce((s, x) => s + x.amv, 0);
+    return sumB - sumA;
+  });
+  const totQty = rows.reduce((s, r) => s + r.qty, 0);
+  const totAmv = rows.reduce((s, r) => s + r.amv, 0);
+  const label = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : '전체';
+
+  box.innerHTML = `
+    <div class="ppm-head">
+      <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
+      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원</div>
+    </div>
+    <table class="ppm">
+      <thead><tr>
+        <th class="left">SKU</th><th class="left">SKU명</th><th>상시가</th><th>월판매량</th><th>평균가</th><th>평균가×판매수량 (AMV)</th>
+      </tr></thead>
+      <tbody>${catKeys.map(cat => {
+        const list = groupByCat[cat].sort((a, b) => b.amv - a.amv);
+        const cQty = list.reduce((s, r) => s + r.qty, 0);
+        const cAmv = list.reduce((s, r) => s + r.amv, 0);
+        return `
+          <tr class="cat-group"><td class="left" colspan="3">${esc(cat)}</td><td>${cQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(cAmv)}</td></tr>
+          ${list.map(r => `
+            <tr>
+              <td class="left">${esc(r.sku)}</td>
+              <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
+              <td>${r.price ? fmtWonLocal(r.price) : '—'}</td>
+              <td>${r.qty.toLocaleString()}</td>
+              <td>${fmtWonLocal(r.avg)}</td>
+              <td>${fmtWonLocal(r.amv)}</td>
+            </tr>`).join('')}
+        `;
+      }).join('')}</tbody>
+      <tfoot><tr>
+        <td class="left" colspan="3">합계</td><td>${totQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(totAmv)}</td>
+      </tr></tfoot>
+    </table>`;
+}
+
+function ppmRender() {
+  ppmRenderMonthBar();
+  ppmRenderTable();
+}
+
+function ppmSetupDrop() {
+  const drop = document.getElementById('ppm-drop');
+  if (!drop) return;
+  const input = drop.querySelector('input[type="file"]');
+  const undoBtn = drop.querySelector('.drop-undo');
+  drop.addEventListener('click', (e) => {
+    if (e.target === undoBtn || undoBtn.contains(e.target)) return;
+    input.click();
+  });
+  input.addEventListener('change', e => { ppmHandleFiles(e.target.files); input.value = ''; });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files) ppmHandleFiles(e.dataTransfer.files);
+  });
+  undoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!ppmActiveMonth) return;
+    if (!confirm(`${ppmActiveMonth} 데이터를 삭제할까요?`)) return;
+    delete ppmStore[ppmActiveMonth];
+    ppmActiveMonth = null;
+    ppmSave(); ppmRender();
+  });
+}
+
+document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(el => {
+  el.addEventListener('click', () => {
+    ppmActiveView = el.dataset.pview;
+    document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(t => t.classList.toggle('active', t === el));
+    ppmRenderTable();
+  });
+});
+
+ppmLoad();
+ppmSetupDrop();
+</script>
 
 <script>
 /* ─────────── 유틸 ─────────── */
@@ -1078,11 +1452,11 @@ function distributeCampCost(campId, totalRawCost, campCat) {
     out[`__cat_${safeCat}_${campId}`] = totalRawCost;
     return out;
   }
-  // VIID N등분 — floor + 잔여 1원 랜덤 VIID에 몰아넣기
+  // VIID N등분 — floor + 잔여 1원은 campId 해시 기반 deterministic 선택 (매 렌더링 동일)
   const n = viids.length;
   const base = Math.floor(totalRawCost / n);
   const rem = totalRawCost - base * n;
-  const pickIdx = rem > 0 ? Math.floor(Math.random() * n) : -1;
+  const pickIdx = rem > 0 ? (Math.abs(Number(campId) || 0) % n) : -1;
   const v2s = maps.month_viid2sku || {};
   for (let i = 0; i < n; i++) {
     const v = viids[i];
