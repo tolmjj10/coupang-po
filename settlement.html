@@ -3270,9 +3270,10 @@ function augmentSkuMapFromMargin() {
   const monthsWithData = Object.keys(store).filter(ym => store[ym].cpc || store[ym].coupon).sort();
   if (!activeMonth) {
     const now = new Date();
-    const curYm = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-    if (monthList().includes(curYm)) {
-      activeMonth = curYm;
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevYm = `${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
+    if (monthList().includes(prevYm)) {
+      activeMonth = prevYm;
       loadMonthDataIntoState(activeMonth);
       updateDropLabelsFromState(activeMonth);
     } else if (monthsWithData.length) {
