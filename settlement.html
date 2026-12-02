@@ -3268,10 +3268,18 @@ function augmentSkuMapFromMargin() {
   // 6) 초기 활성 월 결정 — 가장 최근 데이터 있는 월로 자동 전환
   const store = monthsStore();
   const monthsWithData = Object.keys(store).filter(ym => store[ym].cpc || store[ym].coupon).sort();
-  if (!activeMonth && monthsWithData.length) {
-    activeMonth = monthsWithData[monthsWithData.length - 1];
-    loadMonthDataIntoState(activeMonth);
-    updateDropLabelsFromState(activeMonth);
+  if (!activeMonth) {
+    const now = new Date();
+    const curYm = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    if (monthList().includes(curYm)) {
+      activeMonth = curYm;
+      loadMonthDataIntoState(activeMonth);
+      updateDropLabelsFromState(activeMonth);
+    } else if (monthsWithData.length) {
+      activeMonth = monthsWithData[monthsWithData.length - 1];
+      loadMonthDataIntoState(activeMonth);
+      updateDropLabelsFromState(activeMonth);
+    }
   }
   renderMonthTabs();
   renderDeductPanel();
