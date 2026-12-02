@@ -2579,12 +2579,13 @@ function detectYm(name) {
   return null;
 }
 
-// 올해 1월 ~ 현재월 목록
+// 올해 1월 ~ 현재월 목록 (1월엔 전년 12월도 포함)
 function monthList() {
   const now = new Date();
   const year = now.getFullYear();
   const upto = now.getMonth() + 1;
   const arr = [];
+  if (upto === 1) arr.push(`${year - 1}-12`);
   for (let i = 1; i <= upto; i++) arr.push(`${year}-${String(i).padStart(2,'0')}`);
   return arr;
 }
