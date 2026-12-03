@@ -399,14 +399,22 @@ async function ppmHandleFiles(fileList) {
   const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name));
   if (!files.length) return;
   const addedMonths = new Set();
+  const touchedMonths = new Set();  // 이번 업로드 세션에서 1회라도 처리된 월
   for (const f of files) {
     try {
       const byMonthAll = await ppmParseCsv(f);
-      // 파일명의 (N)이 있으면 그 월 데이터만 반영. 없으면 데이터 전부 반영.
       const ymByName = ppmMonthFromFilename(f.name);
       const byMonth = ymByName
         ? (byMonthAll[ymByName] ? { [ymByName]: byMonthAll[ymByName] } : {})
         : byMonthAll;
+      // 이번 세션에서 처음 보는 월은 기존 데이터·로그 초기화 후 적재 (중복 집계 방지)
+      for (const ym of Object.keys(byMonth)) {
+        if (!touchedMonths.has(ym)) {
+          delete ppmStore[ym];
+          delete ppmFileLog[ym];
+          touchedMonths.add(ym);
+        }
+      }
       const fileMonths = new Set();
       ppmMergeByMonth(byMonth, fileMonths);
       for (const ym of fileMonths) addedMonths.add(ym);
