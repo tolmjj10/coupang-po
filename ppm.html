@@ -125,7 +125,7 @@
   table.ppm td.name { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.ppm tbody tr:hover { background: #fdfbf9; }
   table.ppm tfoot td {
-    font-weight: 700; background: #faf7f4; border-top: 2px solid var(--border-strong);
+    font-size: 13.5px; font-weight: 700; background: #faf7f4; border-top: 2px solid var(--border-strong);
     position: sticky; bottom: 0; z-index: 3;
     box-shadow: 0 -2px 6px rgba(0,0,0,0.04);
   }
@@ -261,6 +261,10 @@ let ppmCatFilter = '';
 let ppmSort = { key: 'diff', dir: 'desc' };  // SKU 뷰 정렬
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브', 'leisure'];
 
+function currentYm() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 function ppmLoad() {
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
   try { ppmFileLog = JSON.parse(localStorage.getItem(PPM_FILES_LS) || '{}') || {}; } catch { ppmFileLog = {}; }
@@ -273,7 +277,8 @@ function ppmLoad() {
     localStorage.removeItem(PPM_ACTIVE_LS);
     localStorage.setItem('ppm_wipe_filename_v2', 'done');
   }
-  ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
+  // 새로고침 시 항상 당월로 시작
+  ppmActiveMonth = currentYm();
 }
 function ppmSave() {
   try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
@@ -528,10 +533,6 @@ function ppmRenderTable() {
     const totDiff = totGmvR - totAmv;
     const diffCls = (n) => n > 0 ? ' style="color:var(--neg);"' : (n < 0 ? ' style="color:var(--ok);"' : '');
     box.innerHTML = `
-      <div class="ppm-head">
-        <div class="lhs">카테고리별 · <span class="cnt">${rows.length}개</span></div>
-        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 크롤링차액 ${fmtWonLocal(totDiff)}원</div>
-      </div>
       <table class="ppm">
         <thead><tr>
           <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>상시가×판매수량 (GMV)</th><th>평균가×판매수량 (AMV)</th><th>크롤링차액</th>
@@ -612,10 +613,6 @@ function ppmRenderTable() {
   }).join('');
 
   box.innerHTML = `
-    <div class="ppm-head">
-      <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
-      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 크롤링차액 ${fmtWonLocal(totDiff)}원</div>
-    </div>
     <table class="ppm">
       <thead><tr>${thHtml}</tr></thead>
       <tbody>${rows.map(r => `
