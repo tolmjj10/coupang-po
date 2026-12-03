@@ -603,21 +603,32 @@ function ppmRender() {
 function ppmDownloadXlsx() {
   const table = document.querySelector('#ppm-result table.ppm');
   if (!table) { alert('다운로드할 데이터가 없습니다.'); return; }
-  // 화면 테이블(현재 뷰/정렬/필터 반영)을 그대로 xlsx로
-  const wb = XLSX.utils.table_to_book(table, { sheet: 'PPM' });
+  // 화면 테이블 복제 후 정렬 화살표(.arr) 제거 → xlsx 변환
+  const clone = table.cloneNode(true);
+  clone.querySelectorAll('.arr').forEach(el => el.remove());
+  const wb = XLSX.utils.table_to_book(clone, { sheet: 'PPM' });
   const ws = wb.Sheets['PPM'];
-  // 숫자 셀의 콤마 문자열을 숫자로 복원 (DOM 텍스트는 "1,234" 형태)
   const range = XLSX.utils.decode_range(ws['!ref']);
   for (let R = range.s.r; R <= range.e.r; ++R) {
     for (let C = range.s.c; C <= range.e.c; ++C) {
       const addr = XLSX.utils.encode_cell({ r: R, c: C });
       const cell = ws[addr];
-      if (!cell || cell.t !== 's') continue;
+      if (!cell) continue;
+      if (R === 0) continue; // 헤더는 건드리지 않음
+      if (cell.t !== 's') continue;
       const v = String(cell.v || '').trim();
       if (!v || v === '—') continue;
+      // 숫자(#,##0) 복원
       if (/^-?[\d,]+$/.test(v)) {
         const n = Number(v.replace(/,/g, ''));
         if (!isNaN(n)) { cell.t = 'n'; cell.v = n; cell.z = '#,##0'; }
+        continue;
+      }
+      // 퍼센트 복원 (e.g. "12.3%" → 0.123, 0.0% 서식)
+      const pm = v.match(/^(-?\d+(?:\.\d+)?)\s*%$/);
+      if (pm) {
+        const n = Number(pm[1]);
+        if (!isNaN(n)) { cell.t = 'n'; cell.v = n / 100; cell.z = '0.0%'; }
       }
     }
   }
