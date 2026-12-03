@@ -534,11 +534,15 @@
       </div>
     </div>
 
-    <div class="sub-tabs" id="ppm-view-tabs" style="margin-top:4px;">
-      <div class="sub-tab active" data-pview="sku">SKU별</div>
-      <div class="sub-tab" data-pview="cat">카테고리별</div>
-      <div class="sub-tab" data-pview="oa">오아</div>
-      <div class="sub-tab" data-pview="boar">보아르</div>
+    <div class="ppm-toolbar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
+      <div class="sub-tabs" id="ppm-view-tabs" style="margin-top:0;">
+        <div class="sub-tab active" data-pview="sku">SKU별</div>
+        <div class="sub-tab" data-pview="cat">카테고리별</div>
+        <div class="sub-tab" data-pview="oa">오아</div>
+        <div class="sub-tab" data-pview="boar">보아르</div>
+      </div>
+      <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
+        style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
     </div>
 
     <div id="ppm-result" class="result-box">
@@ -571,6 +575,7 @@ const PPM_ACTIVE_LS = 'ppm_active_month';
 let ppmStore = {};                                // { 'YYYY-MM': { sku: {name, cat, brand, qty, amv, gmv} } }
 let ppmActiveMonth = null;
 let ppmActiveView = 'sku';
+let ppmSearch = '';
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브'];
 
 function ppmLoad() {
@@ -740,20 +745,33 @@ function ppmRenderTable() {
     return;
   }
   box.classList.add('has-data');
-  const entries = Object.entries(monthMap).map(([sku, v]) => ({ sku, ...v }));
   const view = ppmActiveView;
   const mg = (sku) => (marginMap && marginMap[sku]) || null;
   const priceOf = (sku) => { const m = mg(sku); return m ? m.price : 0; };
   const fmtWonLocal = (n) => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('ko-KR');
+  // 카테고리는 margin.html의 분류(marginMap[sku].cat)를 우선, 없으면 CSV 카테고리 fallback
+  const catOf = (sku, csvCat) => {
+    const m = mg(sku);
+    if (m && m.cat) return m.cat;
+    return csvCat || '';
+  };
+  const entries = Object.entries(monthMap).map(([sku, v]) => ({ sku, ...v, cat: catOf(sku, v.cat) }));
 
-  let filtered = entries;
-  if (view === 'oa')   filtered = entries.filter(e => (e.brand === '오아') && !ppmIsExcluded(e.brand, e.name));
-  if (view === 'boar') filtered = entries.filter(e => (e.brand === '보아르') && !ppmIsExcluded(e.brand, e.name));
+  const q = (ppmSearch || '').trim().toLowerCase();
+  const matchQ = (e) => !q || (
+    (e.sku || '').toLowerCase().includes(q) ||
+    (e.name || '').toLowerCase().includes(q) ||
+    (e.brand || '').toLowerCase().includes(q)
+  );
+
+  let filtered = entries.filter(matchQ);
+  if (view === 'oa')   filtered = filtered.filter(e => (e.brand === '오아') && !ppmIsExcluded(e.brand, e.name));
+  if (view === 'boar') filtered = filtered.filter(e => (e.brand === '보아르') && !ppmIsExcluded(e.brand, e.name));
 
   if (view === 'cat') {
-    // 카테별 집계
+    // 카테별 집계 (margin.html 분류 기준)
     const byCat = {};
-    for (const e of entries) {
+    for (const e of entries.filter(matchQ)) {
       if (ppmIsExcluded(e.brand, e.name)) continue;
       const k = e.cat || '(미분류)';
       if (!byCat[k]) byCat[k] = { qty: 0, amv: 0, n: 0 };
@@ -789,7 +807,7 @@ function ppmRenderTable() {
   }
 
   // SKU 모드 (sku/oa/boar 공통)
-  if (view === 'sku') filtered = entries.filter(e => !ppmIsExcluded(e.brand, e.name));
+  if (view === 'sku') filtered = filtered.filter(e => !ppmIsExcluded(e.brand, e.name));
   const rows = filtered.map(e => ({
     sku: e.sku, name: e.name, cat: e.cat, brand: e.brand,
     price: priceOf(e.sku),
@@ -874,6 +892,15 @@ function ppmSetupDrop() {
     ppmActiveMonth = null;
     ppmSave(); ppmRender();
   });
+  const search = document.getElementById('ppm-search');
+  if (search) {
+    let t = null;
+    search.value = ppmSearch;
+    search.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(() => { ppmSearch = search.value || ''; ppmRenderTable(); }, 120);
+    });
+  }
   // PPM 뷰가 보일 때만 document paste 수신 (입력 포커스가 없어도 Ctrl+V 받기)
   document.addEventListener('paste', (e) => {
     const view = document.getElementById('view-ppm');
