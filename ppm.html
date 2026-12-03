@@ -353,6 +353,8 @@ function ppmParseText(text) {
     const amv = Number(r[16]) || 0;
     // AMV가 0이면 판매수량도 0으로 간주하고 해당 일자 행 스킵
     if (amv === 0) continue;
+    // 매출액(GMV)이 마이너스(반품/취소로 순액 음수)인 경우 GMV·AMV 모두 집계 제외
+    if (gmv < 0) continue;
     if (!byMonth[ym]) byMonth[ym] = {};
     if (!byMonth[ym][sku]) byMonth[ym][sku] = { name, cat, brand, qty: 0, amv: 0, gmv: 0 };
     const o = byMonth[ym][sku];
