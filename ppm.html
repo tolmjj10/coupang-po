@@ -284,7 +284,11 @@ async function ppmLoadServer() {
     const res = await fetch('/api/ppm-data', { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
-    if (!data || typeof data !== 'object') return;
+    // 서버가 비어있고 로컬에 데이터가 있으면 1회 업로드 (마이그레이션)
+    if (!data || typeof data !== 'object') {
+      if (Object.keys(ppmStore).length) ppmSaveServer();
+      return;
+    }
     ppmStore = data.store || {};
     ppmFileLog = data.fileLog || {};
     try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
