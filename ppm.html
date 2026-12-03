@@ -539,7 +539,7 @@ function ppmRenderTable() {
         </tr></thead>
         <tbody>${rows.map(r => `
           <tr>
-            <td class="left">${esc(r.cat)}</td>
+            <td class="left cat-cell">${esc(r.cat)}</td>
             <td>${r.n}</td>
             <td>${r.qty.toLocaleString()}</td>
             <td>${fmtWonLocal(r.avg)}</td>
