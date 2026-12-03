@@ -273,24 +273,44 @@ function currentYm() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 function ppmLoad() {
+  // 서버 로드 전 로컬 캐시로 즉시 화면 표시
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
   try { ppmFileLog = JSON.parse(localStorage.getItem(PPM_FILES_LS) || '{}') || {}; } catch { ppmFileLog = {}; }
-  // 과거 버전은 경계 날짜로 로그가 모든 월에 중복됐음. 1회성 리셋 후 재업로드 시 파일명(N) 기준으로 정리됨.
-  // 파일명 (N) 기반 분배 도입 시점에서 과거 적재 데이터·로그 모두 초기화
-  if (!localStorage.getItem('ppm_wipe_filename_v2')) {
-    ppmStore = {}; ppmFileLog = {};
-    localStorage.removeItem(PPM_LS);
-    localStorage.removeItem(PPM_FILES_LS);
-    localStorage.removeItem(PPM_ACTIVE_LS);
-    localStorage.setItem('ppm_wipe_filename_v2', 'done');
-  }
-  // 새로고침 시 항상 당월로 시작
   ppmActiveMonth = currentYm();
 }
+
+async function ppmLoadServer() {
+  try {
+    const res = await fetch('/api/ppm-data', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || typeof data !== 'object') return;
+    ppmStore = data.store || {};
+    ppmFileLog = data.fileLog || {};
+    try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
+    try { localStorage.setItem(PPM_FILES_LS, JSON.stringify(ppmFileLog)); } catch {}
+    ppmRender();
+  } catch (e) { console.warn('PPM 서버 로드 실패', e); }
+}
+
+let ppmSaveTimer = null;
 function ppmSave() {
   try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
   try { localStorage.setItem(PPM_FILES_LS, JSON.stringify(ppmFileLog)); } catch {}
-  if (ppmActiveMonth) localStorage.setItem(PPM_ACTIVE_LS, ppmActiveMonth);
+  clearTimeout(ppmSaveTimer);
+  ppmSaveTimer = setTimeout(ppmSaveServer, 800);
+}
+
+async function ppmSaveServer() {
+  try {
+    const payload = JSON.stringify({ store: ppmStore, fileLog: ppmFileLog });
+    const res = await fetch('/api/ppm-data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+    });
+    if (!res.ok) console.warn('PPM 서버 저장 실패', res.status);
+  } catch (e) { console.warn('PPM 서버 저장 오류', e); }
 }
 
 async function ppmParseCsv(file) {
@@ -756,6 +776,7 @@ ppmLoad();
 ppmSetupDrop();
 loadMarginMap().then(() => ppmRender());
 ppmRender();
+ppmLoadServer();  // 서버 KV에서 공유 데이터 로드
 </script>
 </body>
 </html>
