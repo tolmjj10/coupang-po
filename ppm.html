@@ -124,6 +124,11 @@
   table.ppm tbody tr:hover { background: #fdfbf9; }
   table.ppm tfoot td { font-weight: 700; background: #faf7f4; border-top: 2px solid var(--border-strong); }
   table.ppm .cat-group td.left { font-weight: 700; color: var(--accent-dark); background: #f7f2ec; }
+  table.ppm th.sortable { cursor: pointer; user-select: none; }
+  table.ppm th.sortable:hover { color: var(--text); background: #f3ede4; }
+  table.ppm th .arr { display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.35; }
+  table.ppm th.sorted .arr { opacity: 1; color: var(--accent-dark); }
+  table.ppm td.cat-cell { color: var(--accent-dark); font-weight: 600; }
   .ppm-head {
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-bottom: 1px solid var(--border);
@@ -229,7 +234,8 @@ let ppmActiveMonth = null;
 let ppmActiveView = 'sku';
 let ppmSearch = '';
 let ppmCatFilter = '';
-const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브'];
+let ppmSort = { key: 'diff', dir: 'desc' };  // SKU 뷰 정렬
+const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브', 'leisure'];
 
 function ppmLoad() {
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
@@ -365,8 +371,8 @@ function ppmAggregateAll() {
 }
 
 function ppmIsExcluded(brand, name) {
-  const s = `${brand || ''} ${name || ''}`;
-  return PPM_EXCLUDED_BRANDS.some(k => s.includes(k));
+  const s = `${brand || ''} ${name || ''}`.toLowerCase();
+  return PPM_EXCLUDED_BRANDS.some(k => s.includes(k.toLowerCase()));
 }
 
 function ppmRenderTable() {
@@ -392,21 +398,6 @@ function ppmRenderTable() {
   };
   const entries = Object.entries(monthMap).map(([sku, v]) => ({ sku, ...v, cat: catOf(sku, v.cat) }));
 
-  // 카테고리 드롭다운 옵션 동기화 (현재 월 entries 기준)
-  const catSel = document.getElementById('ppm-cat-filter');
-  if (catSel) {
-    const catSet = new Set();
-    for (const e of entries) catSet.add(e.cat || '(미분류)');
-    const cats = Array.from(catSet).sort();
-    const cur = ppmCatFilter;
-    catSel.innerHTML = `<option value="">전체 카테고리</option>` +
-      cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    if (cur && cats.includes(cur)) catSel.value = cur;
-    else { catSel.value = ''; ppmCatFilter = ''; }
-    // SKU별/오아/보아르에서만 노출 (카테고리별 뷰에선 숨김)
-    catSel.style.display = (view === 'cat') ? 'none' : '';
-  }
-
   const q = (ppmSearch || '').trim().toLowerCase();
   const matchQ = (e) => !q || (
     (e.sku || '').toLowerCase().includes(q) ||
@@ -415,10 +406,30 @@ function ppmRenderTable() {
   );
   const matchCat = (e) => !ppmCatFilter || (e.cat || '(미분류)') === ppmCatFilter;
 
-  let filtered = entries.filter(matchQ);
+  // 뷰별 1차 필터링 (제외브랜드/오아/보아르) — 카테고리 필터는 제외해서 드롭다운 옵션용 pool 구성
+  const viewFiltered = entries.filter(matchQ).filter(e => {
+    if (view === 'oa')   return e.brand === '오아'   && !ppmIsExcluded(e.brand, e.name);
+    if (view === 'boar') return e.brand === '보아르' && !ppmIsExcluded(e.brand, e.name);
+    if (view === 'sku')  return !ppmIsExcluded(e.brand, e.name);
+    return !ppmIsExcluded(e.brand, e.name);
+  });
+
+  // 카테고리 드롭다운 옵션 — 실제 SKU 있는 카테고리만
+  const catSel = document.getElementById('ppm-cat-filter');
+  if (catSel) {
+    const catSet = new Set();
+    for (const e of viewFiltered) catSet.add(e.cat || '(미분류)');
+    const cats = Array.from(catSet).sort();
+    const cur = ppmCatFilter;
+    catSel.innerHTML = `<option value="">전체 카테고리</option>` +
+      cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (cur && cats.includes(cur)) catSel.value = cur;
+    else { catSel.value = ''; ppmCatFilter = ''; }
+    catSel.style.display = (view === 'cat') ? 'none' : '';
+  }
+
+  let filtered = viewFiltered;
   if (view !== 'cat') filtered = filtered.filter(matchCat);
-  if (view === 'oa')   filtered = filtered.filter(e => (e.brand === '오아') && !ppmIsExcluded(e.brand, e.name));
-  if (view === 'boar') filtered = filtered.filter(e => (e.brand === '보아르') && !ppmIsExcluded(e.brand, e.name));
 
   if (view === 'cat') {
     const byCat = {};
@@ -470,30 +481,32 @@ function ppmRenderTable() {
     return;
   }
 
-  if (view === 'sku') filtered = filtered.filter(e => !ppmIsExcluded(e.brand, e.name));
   const rows = filtered.map(e => {
     const price = priceOf(e.sku);
     const gmvR = price * e.qty;
     return {
-      sku: e.sku, name: e.name, cat: e.cat, brand: e.brand,
+      sku: e.sku, name: e.name, cat: e.cat || '(미분류)', brand: e.brand,
       price, qty: e.qty, amv: e.amv,
       avg: e.qty ? e.amv / e.qty : 0,
-      gmvR,                   // 상시가 × 판매수량
-      diff: gmvR - e.amv,     // 차액 (상시가 기준 - 실제 매출) = 할인 총액
+      gmvR,
+      diff: gmvR - e.amv,
+      hasPrice: !!price,
     };
   });
 
-  const groupByCat = {};
-  for (const r of rows) {
-    const k = r.cat || '(미분류)';
-    if (!groupByCat[k]) groupByCat[k] = [];
-    groupByCat[k].push(r);
-  }
-  const catKeys = Object.keys(groupByCat).sort((a, b) => {
-    const sumA = groupByCat[a].reduce((s, x) => s + x.amv, 0);
-    const sumB = groupByCat[b].reduce((s, x) => s + x.amv, 0);
-    return sumB - sumA;
+  // 정렬 — 상시가 없는 SKU(gmvR/diff가 0)는 숫자 정렬 하단으로 밀어둠
+  const sortKey = ppmSort.key;
+  const dirMul  = ppmSort.dir === 'asc' ? 1 : -1;
+  const isStr   = sortKey === 'cat' || sortKey === 'sku' || sortKey === 'name';
+  rows.sort((a, b) => {
+    if ((sortKey === 'gmvR' || sortKey === 'diff' || sortKey === 'price') && a.hasPrice !== b.hasPrice) {
+      return a.hasPrice ? -1 : 1;
+    }
+    const va = a[sortKey], vb = b[sortKey];
+    if (isStr) return String(va).localeCompare(String(vb), 'ko') * dirMul;
+    return ((va || 0) - (vb || 0)) * dirMul;
   });
+
   const totQty  = rows.reduce((s, r) => s + r.qty,  0);
   const totAmv  = rows.reduce((s, r) => s + r.amv,  0);
   const totGmvR = rows.reduce((s, r) => s + r.gmvR, 0);
@@ -501,45 +514,45 @@ function ppmRenderTable() {
   const label = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : '전체';
   const diffCls = (n) => n > 0 ? ' style="color:var(--neg);"' : (n < 0 ? ' style="color:var(--ok);"' : '');
 
+  const COLS = [
+    { k: 'cat',  label: '카테고리', left: true },
+    { k: 'sku',  label: 'SKU',     left: true },
+    { k: 'name', label: 'SKU명',   left: true },
+    { k: 'price', label: '상시가' },
+    { k: 'qty',   label: '월판매량' },
+    { k: 'avg',   label: '평균가' },
+    { k: 'gmvR',  label: '상시가×판매수량 (GMV)' },
+    { k: 'amv',   label: '평균가×판매수량 (AMV)' },
+    { k: 'diff',  label: '차액' },
+  ];
+  const arrow = (k) => sortKey === k ? (ppmSort.dir === 'asc' ? '▲' : '▼') : '▾';
+  const thHtml = COLS.map(c => {
+    const sortedCls = sortKey === c.k ? ' sorted' : '';
+    const leftCls = c.left ? ' left' : '';
+    return `<th class="sortable${leftCls}${sortedCls}" data-sk="${c.k}">${esc(c.label)}<span class="arr">${arrow(c.k)}</span></th>`;
+  }).join('');
+
   box.innerHTML = `
     <div class="ppm-head">
       <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
       <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
     </div>
     <table class="ppm">
-      <thead><tr>
-        <th class="left">SKU</th><th class="left">SKU명</th><th>상시가</th><th>월판매량</th><th>평균가</th><th>상시가×판매수량 (GMV)</th><th>평균가×판매수량 (AMV)</th><th>차액</th>
-      </tr></thead>
-      <tbody>${catKeys.map(cat => {
-        const list = groupByCat[cat].sort((a, b) => b.amv - a.amv);
-        const cQty  = list.reduce((s, r) => s + r.qty,  0);
-        const cAmv  = list.reduce((s, r) => s + r.amv,  0);
-        const cGmvR = list.reduce((s, r) => s + r.gmvR, 0);
-        const cDiff = cGmvR - cAmv;
-        return `
-          <tr class="cat-group">
-            <td class="left" colspan="3">${esc(cat)}</td>
-            <td>${cQty.toLocaleString()}</td>
-            <td></td>
-            <td>${fmtWonLocal(cGmvR)}</td>
-            <td>${fmtWonLocal(cAmv)}</td>
-            <td${diffCls(cDiff)}>${fmtWonLocal(cDiff)}</td>
-          </tr>
-          ${list.map(r => `
-            <tr>
-              <td class="left">${esc(r.sku)}</td>
-              <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
-              <td>${r.price ? fmtWonLocal(r.price) : '—'}</td>
-              <td>${r.qty.toLocaleString()}</td>
-              <td>${fmtWonLocal(r.avg)}</td>
-              <td>${r.price ? fmtWonLocal(r.gmvR) : '—'}</td>
-              <td>${fmtWonLocal(r.amv)}</td>
-              <td${r.price ? diffCls(r.diff) : ''}>${r.price ? fmtWonLocal(r.diff) : '—'}</td>
-            </tr>`).join('')}
-        `;
-      }).join('')}</tbody>
+      <thead><tr>${thHtml}</tr></thead>
+      <tbody>${rows.map(r => `
+        <tr>
+          <td class="left cat-cell">${esc(r.cat)}</td>
+          <td class="left">${esc(r.sku)}</td>
+          <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
+          <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
+          <td>${r.qty.toLocaleString()}</td>
+          <td>${fmtWonLocal(r.avg)}</td>
+          <td>${r.hasPrice ? fmtWonLocal(r.gmvR) : '—'}</td>
+          <td>${fmtWonLocal(r.amv)}</td>
+          <td${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
+        </tr>`).join('')}</tbody>
       <tfoot><tr>
-        <td class="left" colspan="3">합계</td>
+        <td class="left" colspan="4">합계</td>
         <td>${totQty.toLocaleString()}</td>
         <td></td>
         <td>${fmtWonLocal(totGmvR)}</td>
@@ -547,6 +560,15 @@ function ppmRenderTable() {
         <td${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
       </tr></tfoot>
     </table>`;
+
+  box.querySelectorAll('th.sortable').forEach(th => {
+    th.addEventListener('click', () => {
+      const k = th.dataset.sk;
+      if (ppmSort.key === k) ppmSort.dir = (ppmSort.dir === 'asc' ? 'desc' : 'asc');
+      else { ppmSort.key = k; ppmSort.dir = (k === 'cat' || k === 'sku' || k === 'name') ? 'asc' : 'desc'; }
+      ppmRenderTable();
+    });
+  });
 }
 
 function ppmRender() {
