@@ -262,7 +262,10 @@ let ppmSort = { key: 'diff', dir: 'desc' };  // SKU 뷰 정렬
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브', 'leisure'];
 
 function currentYm() {
+  // 새로고침 시 '전월' 기본 선택
   const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 function ppmLoad() {
