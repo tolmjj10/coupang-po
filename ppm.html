@@ -258,6 +258,7 @@ let ppmActiveMonth = null;
 let ppmActiveView = 'sku';
 let ppmSearch = '';
 let ppmCatFilter = '';
+let ppmCatDefaulted = false;  // 페이지 로드 후 카테고리별 첫 진입 시 1회만 기본값 적용
 let ppmSort = { key: 'diff', dir: 'desc' };  // SKU 뷰 정렬
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브', 'leisure'];
 
@@ -730,13 +731,11 @@ function ppmSetupDrop() {
 
 document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(el => {
   el.addEventListener('click', () => {
-    const prev = ppmActiveView;
     ppmActiveView = el.dataset.pview;
-    // '카테고리별' 진입 시 기본 '욕실가전' 선택. 다른 뷰로 나가면 필터 해제.
-    if (ppmActiveView === 'cat' && prev !== 'cat') {
-      if (!ppmCatFilter) ppmCatFilter = '욕실가전';
-    } else if (ppmActiveView !== 'cat') {
-      ppmCatFilter = '';
+    // '카테고리별' 첫 진입(페이지 로드 후 1회)에만 기본 '욕실가전' 적용. 이후 선택은 유지.
+    if (ppmActiveView === 'cat' && !ppmCatDefaulted) {
+      ppmCatFilter = '욕실가전';
+      ppmCatDefaulted = true;
     }
     document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(t => t.classList.toggle('active', t === el));
     ppmRenderTable();
