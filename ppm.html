@@ -498,11 +498,11 @@ function ppmRenderTable() {
     box.innerHTML = `
       <div class="ppm-head">
         <div class="lhs">카테고리별 · <span class="cnt">${rows.length}개</span></div>
-        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
+        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 크롤링차액 ${fmtWonLocal(totDiff)}원</div>
       </div>
       <table class="ppm">
         <thead><tr>
-          <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>상시가×판매수량 (GMV)</th><th>평균가×판매수량 (AMV)</th><th>차액</th>
+          <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>상시가×판매수량 (GMV)</th><th>평균가×판매수량 (AMV)</th><th>크롤링차액</th>
         </tr></thead>
         <tbody>${rows.map(r => `
           <tr>
@@ -568,8 +568,8 @@ function ppmRenderTable() {
     { k: 'avg',   label: '평균가' },
     { k: 'gmvR',  label: '상시가×판매수량 (GMV)' },
     { k: 'amv',   label: '평균가×판매수량 (AMV)' },
-    { k: 'diff',  label: '차액' },
-    { k: 'diffPct', label: '차액 %' },
+    { k: 'diff',  label: '크롤링차액' },
+    { k: 'diffPct', label: '크롤링비율' },
   ];
   const arrow = (k) => sortKey === k ? (ppmSort.dir === 'asc' ? '▲' : '▼') : '▾';
   const thHtml = COLS.map(c => {
@@ -581,7 +581,7 @@ function ppmRenderTable() {
   box.innerHTML = `
     <div class="ppm-head">
       <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
-      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
+      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 크롤링차액 ${fmtWonLocal(totDiff)}원</div>
     </div>
     <table class="ppm">
       <thead><tr>${thHtml}</tr></thead>
