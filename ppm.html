@@ -654,13 +654,8 @@ function ppmRenderFileLog() {
   const hint = document.getElementById('ppm-hint');
   if (!hint) return;
   const all = Object.keys(ppmFileLog).filter(m => ppmFileLog[m] && ppmFileLog[m].length).sort();
-  if (!all.length) { hint.innerHTML = PPM_DEFAULT_HINT; return; }
-  if (ppmActiveMonth === 'ALL' || !ppmActiveMonth) {
-    hint.innerHTML = all.map(m => {
-      const files = ppmFileLog[m];
-      const last = files[files.length - 1];
-      return `<b>${parseInt(m.split('-')[1], 10)}월</b> ${esc(last)}`;
-    }).join(' &nbsp;·&nbsp; ');
+  if (!all.length || ppmActiveMonth === 'ALL' || !ppmActiveMonth) {
+    hint.innerHTML = PPM_DEFAULT_HINT;
     return;
   }
   const files = ppmFileLog[ppmActiveMonth];
