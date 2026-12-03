@@ -425,21 +425,30 @@ function ppmRenderTable() {
     for (const e of entries.filter(matchQ)) {
       if (ppmIsExcluded(e.brand, e.name)) continue;
       const k = e.cat || '(미분류)';
-      if (!byCat[k]) byCat[k] = { qty: 0, amv: 0, n: 0 };
-      byCat[k].qty += e.qty; byCat[k].amv += e.amv; byCat[k].n += 1;
+      if (!byCat[k]) byCat[k] = { qty: 0, amv: 0, gmvR: 0, n: 0 };
+      byCat[k].qty += e.qty; byCat[k].amv += e.amv;
+      byCat[k].gmvR += priceOf(e.sku) * e.qty;
+      byCat[k].n += 1;
     }
-    const rows = Object.entries(byCat).map(([cat, v]) => ({ cat, ...v, avg: v.qty ? v.amv / v.qty : 0 }));
+    const rows = Object.entries(byCat).map(([cat, v]) => ({
+      cat, ...v,
+      avg: v.qty ? v.amv / v.qty : 0,
+      diff: v.gmvR - v.amv,
+    }));
     rows.sort((a, b) => b.amv - a.amv);
-    const totQty = rows.reduce((s, r) => s + r.qty, 0);
-    const totAmv = rows.reduce((s, r) => s + r.amv, 0);
+    const totQty  = rows.reduce((s, r) => s + r.qty,  0);
+    const totAmv  = rows.reduce((s, r) => s + r.amv,  0);
+    const totGmvR = rows.reduce((s, r) => s + r.gmvR, 0);
+    const totDiff = totGmvR - totAmv;
+    const diffCls = (n) => n > 0 ? ' style="color:var(--neg);"' : (n < 0 ? ' style="color:var(--ok);"' : '');
     box.innerHTML = `
       <div class="ppm-head">
         <div class="lhs">카테고리별 · <span class="cnt">${rows.length}개</span></div>
-        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원</div>
+        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
       </div>
       <table class="ppm">
         <thead><tr>
-          <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>평균가×판매수량 (AMV)</th>
+          <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>상시가×판매수량 (GMV)</th><th>평균가×판매수량 (AMV)</th><th>차액</th>
         </tr></thead>
         <tbody>${rows.map(r => `
           <tr>
@@ -447,23 +456,32 @@ function ppmRenderTable() {
             <td>${r.n}</td>
             <td>${r.qty.toLocaleString()}</td>
             <td>${fmtWonLocal(r.avg)}</td>
+            <td>${fmtWonLocal(r.gmvR)}</td>
             <td>${fmtWonLocal(r.amv)}</td>
+            <td${diffCls(r.diff)}>${fmtWonLocal(r.diff)}</td>
           </tr>`).join('')}
         </tbody>
         <tfoot><tr>
-          <td class="left">합계</td><td></td><td>${totQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(totAmv)}</td>
+          <td class="left">합계</td><td></td><td>${totQty.toLocaleString()}</td><td></td>
+          <td>${fmtWonLocal(totGmvR)}</td><td>${fmtWonLocal(totAmv)}</td>
+          <td${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
         </tr></tfoot>
       </table>`;
     return;
   }
 
   if (view === 'sku') filtered = filtered.filter(e => !ppmIsExcluded(e.brand, e.name));
-  const rows = filtered.map(e => ({
-    sku: e.sku, name: e.name, cat: e.cat, brand: e.brand,
-    price: priceOf(e.sku),
-    qty: e.qty, amv: e.amv,
-    avg: e.qty ? e.amv / e.qty : 0,
-  }));
+  const rows = filtered.map(e => {
+    const price = priceOf(e.sku);
+    const gmvR = price * e.qty;
+    return {
+      sku: e.sku, name: e.name, cat: e.cat, brand: e.brand,
+      price, qty: e.qty, amv: e.amv,
+      avg: e.qty ? e.amv / e.qty : 0,
+      gmvR,                   // 상시가 × 판매수량
+      diff: gmvR - e.amv,     // 차액 (상시가 기준 - 실제 매출) = 할인 총액
+    };
+  });
 
   const groupByCat = {};
   for (const r of rows) {
@@ -476,25 +494,37 @@ function ppmRenderTable() {
     const sumB = groupByCat[b].reduce((s, x) => s + x.amv, 0);
     return sumB - sumA;
   });
-  const totQty = rows.reduce((s, r) => s + r.qty, 0);
-  const totAmv = rows.reduce((s, r) => s + r.amv, 0);
+  const totQty  = rows.reduce((s, r) => s + r.qty,  0);
+  const totAmv  = rows.reduce((s, r) => s + r.amv,  0);
+  const totGmvR = rows.reduce((s, r) => s + r.gmvR, 0);
+  const totDiff = totGmvR - totAmv;
   const label = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : '전체';
+  const diffCls = (n) => n > 0 ? ' style="color:var(--neg);"' : (n < 0 ? ' style="color:var(--ok);"' : '');
 
   box.innerHTML = `
     <div class="ppm-head">
       <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
-      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원</div>
+      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
     </div>
     <table class="ppm">
       <thead><tr>
-        <th class="left">SKU</th><th class="left">SKU명</th><th>상시가</th><th>월판매량</th><th>평균가</th><th>평균가×판매수량 (AMV)</th>
+        <th class="left">SKU</th><th class="left">SKU명</th><th>상시가</th><th>월판매량</th><th>평균가</th><th>상시가×판매수량 (GMV)</th><th>평균가×판매수량 (AMV)</th><th>차액</th>
       </tr></thead>
       <tbody>${catKeys.map(cat => {
         const list = groupByCat[cat].sort((a, b) => b.amv - a.amv);
-        const cQty = list.reduce((s, r) => s + r.qty, 0);
-        const cAmv = list.reduce((s, r) => s + r.amv, 0);
+        const cQty  = list.reduce((s, r) => s + r.qty,  0);
+        const cAmv  = list.reduce((s, r) => s + r.amv,  0);
+        const cGmvR = list.reduce((s, r) => s + r.gmvR, 0);
+        const cDiff = cGmvR - cAmv;
         return `
-          <tr class="cat-group"><td class="left" colspan="3">${esc(cat)}</td><td>${cQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(cAmv)}</td></tr>
+          <tr class="cat-group">
+            <td class="left" colspan="3">${esc(cat)}</td>
+            <td>${cQty.toLocaleString()}</td>
+            <td></td>
+            <td>${fmtWonLocal(cGmvR)}</td>
+            <td>${fmtWonLocal(cAmv)}</td>
+            <td${diffCls(cDiff)}>${fmtWonLocal(cDiff)}</td>
+          </tr>
           ${list.map(r => `
             <tr>
               <td class="left">${esc(r.sku)}</td>
@@ -502,12 +532,19 @@ function ppmRenderTable() {
               <td>${r.price ? fmtWonLocal(r.price) : '—'}</td>
               <td>${r.qty.toLocaleString()}</td>
               <td>${fmtWonLocal(r.avg)}</td>
+              <td>${r.price ? fmtWonLocal(r.gmvR) : '—'}</td>
               <td>${fmtWonLocal(r.amv)}</td>
+              <td${r.price ? diffCls(r.diff) : ''}>${r.price ? fmtWonLocal(r.diff) : '—'}</td>
             </tr>`).join('')}
         `;
       }).join('')}</tbody>
       <tfoot><tr>
-        <td class="left" colspan="3">합계</td><td>${totQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(totAmv)}</td>
+        <td class="left" colspan="3">합계</td>
+        <td>${totQty.toLocaleString()}</td>
+        <td></td>
+        <td>${fmtWonLocal(totGmvR)}</td>
+        <td>${fmtWonLocal(totAmv)}</td>
+        <td${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
       </tr></tfoot>
     </table>`;
 }
