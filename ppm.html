@@ -131,7 +131,13 @@
   table.ppm th.sorted .arr { opacity: 1; color: var(--accent-dark); }
   table.ppm td.cat-cell { color: var(--accent-dark); font-weight: 600; }
   table.ppm td.diff { font-weight: 700; }
-  #ppm-download:hover, #ppm-batch:hover { color: var(--text); border-color: var(--accent-dark); }
+  #ppm-download:hover { color: var(--text); border-color: var(--accent-dark); }
+  .batch-btn {
+    padding: 5px 12px; font-size: 12px; font-weight: 700;
+    background: var(--accent-light); color: var(--accent-dark);
+    border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer;
+  }
+  .batch-btn:hover { background: var(--accent); color: #fff; }
   .ppm-head {
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-bottom: 1px solid var(--border);
@@ -176,12 +182,7 @@
       </select>
       <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
         style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
-      <button id="ppm-batch" type="button" title="폴더 선택 → SALES_ANALYSIS CSV 일괄 업로드 (월별 자동 분류)"
-        style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-        </svg>
-      </button>
+      <button id="ppm-batch" class="batch-btn" type="button" title="폴더 선택 → SALES_ANALYSIS CSV 전부 자동 업로드 (월별 자동 분류)">📁 전체 파일 일괄 처리</button>
       <input id="ppm-batch-input" type="file" accept=".csv" multiple webkitdirectory directory style="display:none">
       <button id="ppm-download" type="button" title="현재 테이블 엑셀 다운로드"
         style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
