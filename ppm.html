@@ -131,7 +131,7 @@
   table.ppm th.sorted .arr { opacity: 1; color: var(--accent-dark); }
   table.ppm td.cat-cell { color: var(--accent-dark); font-weight: 600; }
   table.ppm td.diff { font-weight: 700; }
-  #ppm-download:hover { color: var(--text); border-color: var(--accent-dark); }
+  #ppm-download:hover, #ppm-batch:hover { color: var(--text); border-color: var(--accent-dark); }
   .ppm-head {
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-bottom: 1px solid var(--border);
@@ -176,6 +176,13 @@
       </select>
       <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
         style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
+      <button id="ppm-batch" type="button" title="폴더 선택 → SALES_ANALYSIS CSV 일괄 업로드 (월별 자동 분류)"
+        style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+      </button>
+      <input id="ppm-batch-input" type="file" accept=".csv" multiple webkitdirectory directory style="display:none">
       <button id="ppm-download" type="button" title="현재 테이블 엑셀 다운로드"
         style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -495,12 +502,14 @@ function ppmRenderTable() {
   const rows = filtered.map(e => {
     const price = priceOf(e.sku);
     const gmvR = price * e.qty;
+    const diff = gmvR - e.amv;
     return {
       sku: e.sku, name: e.name, cat: e.cat || '(미분류)', brand: e.brand,
       price, qty: e.qty, amv: e.amv,
       avg: e.qty ? e.amv / e.qty : 0,
       gmvR,
-      diff: gmvR - e.amv,
+      diff,
+      diffPct: gmvR ? (diff / gmvR * 100) : 0,
       hasPrice: !!price,
     };
   });
@@ -535,6 +544,7 @@ function ppmRenderTable() {
     { k: 'gmvR',  label: '상시가×판매수량 (GMV)' },
     { k: 'amv',   label: '평균가×판매수량 (AMV)' },
     { k: 'diff',  label: '차액' },
+    { k: 'diffPct', label: '차액 %' },
   ];
   const arrow = (k) => sortKey === k ? (ppmSort.dir === 'asc' ? '▲' : '▼') : '▾';
   const thHtml = COLS.map(c => {
@@ -561,6 +571,7 @@ function ppmRenderTable() {
           <td>${r.hasPrice ? fmtWonLocal(r.gmvR) : '—'}</td>
           <td>${fmtWonLocal(r.amv)}</td>
           <td class="diff"${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
+          <td class="diff"${r.hasPrice ? diffCls(r.diffPct) : ''}>${r.hasPrice ? r.diffPct.toFixed(1) + '%' : '—'}</td>
         </tr>`).join('')}</tbody>
       <tfoot><tr>
         <td class="left" colspan="3">합계</td>
@@ -570,6 +581,7 @@ function ppmRenderTable() {
         <td>${fmtWonLocal(totGmvR)}</td>
         <td>${fmtWonLocal(totAmv)}</td>
         <td class="diff"${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
+        <td class="diff"${diffCls(totDiff)}>${totGmvR ? (totDiff / totGmvR * 100).toFixed(1) + '%' : '—'}</td>
       </tr></tfoot>
     </table>`;
 
@@ -645,6 +657,16 @@ function ppmSetupDrop() {
   }
   const dl = document.getElementById('ppm-download');
   if (dl) dl.addEventListener('click', ppmDownloadXlsx);
+  const batchBtn = document.getElementById('ppm-batch');
+  const batchInput = document.getElementById('ppm-batch-input');
+  if (batchBtn && batchInput) {
+    batchBtn.addEventListener('click', () => batchInput.click());
+    batchInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []).filter(f => /SALES_ANALYSIS.*\.csv$/i.test(f.name) || /\.csv$/i.test(f.name));
+      if (files.length) ppmHandleFiles(files);
+      batchInput.value = '';
+    });
+  }
   const search = document.getElementById('ppm-search');
   if (search) {
     let t = null;
