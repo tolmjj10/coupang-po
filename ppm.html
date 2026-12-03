@@ -55,31 +55,7 @@
   .drop-title { font-size: 12px; font-weight: 700; margin-top: 0; }
   .drop-hint  { font-size: 10px; color: var(--text-hint); margin-top: 4px; }
   .drop-path-inline { font-size: 10px; font-weight: 500; opacity: 0.7; letter-spacing: -0.01em; margin-left: 4px; }
-  .drop-file { margin-top: 14px; text-align: left; display: grid; gap: 10px;
-               grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-  .file-card {
-    position: relative; border: 1.5px solid var(--border-strong); border-radius: 12px;
-    background: #fff; padding: 22px 14px 12px; text-align: center;
-  }
-  .file-card .f-tag {
-    position: absolute; top: 8px; left: 10px;
-    font-size: 10.5px; font-weight: 700; letter-spacing: 0.02em;
-    padding: 2px 8px; border-radius: 10px;
-    background: #ece1e8; color: #7a4f6a;
-  }
-  .file-card .f-title {
-    font-size: 12.5px; font-weight: 700; color: var(--accent-dark);
-    margin-top: 4px; word-break: break-all; line-height: 1.35;
-  }
-  .file-card .f-sub { font-size: 10.5px; color: var(--text-hint); margin-top: 4px; }
-  .file-card + .file-card .f-close, .file-card .f-close {
-    position: absolute; top: 6px; right: 6px;
-    width: 18px; height: 18px; border-radius: 50%;
-    background: #fff; border: 1px solid var(--border-strong);
-    color: var(--text-hint); font-size: 12px; font-weight: 700; line-height: 1;
-    cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
-  }
-  .file-card .f-close:hover { background: #fdebea; border-color: var(--neg); color: var(--neg); }
+  #ppm-hint b { color: var(--accent-dark); font-weight: 700; margin-right: 3px; }
   .drop-undo {
     position: absolute; top: 8px; right: 8px;
     width: 20px; height: 20px; border-radius: 50%;
@@ -186,8 +162,7 @@
     <div class="drop salesanalysis" id="ppm-drop">
       <div class="drop-tag">일간종합성과지표 <span class="drop-path-inline">애널리틱스 › 판매분석 › 일간종합성과지표 · <b>기간: 한 달로 설정</b></span></div>
       <div class="drop-title">일간종합성과지표 CSV</div>
-      <div class="drop-hint">A00065399_SALES_ANALYSIS_…csv · Ctrl+V로 붙여넣기도 가능</div>
-      <div class="drop-file" id="ppm-file" hidden></div>
+      <div class="drop-hint" id="ppm-hint">A00065399_SALES_ANALYSIS_…csv · Ctrl+V로 붙여넣기도 가능</div>
       <button class="drop-undo" type="button" title="현재 월 데이터 삭제">×</button>
       <input type="file" accept=".csv" multiple />
     </div>
@@ -674,39 +649,25 @@ function ppmRenderTable() {
   });
 }
 
+const PPM_DEFAULT_HINT = 'A00065399_SALES_ANALYSIS_…csv · Ctrl+V로 붙여넣기도 가능';
 function ppmRenderFileLog() {
-  const box = document.getElementById('ppm-file');
-  if (!box) return;
+  const hint = document.getElementById('ppm-hint');
+  if (!hint) return;
   const all = Object.keys(ppmFileLog).filter(m => ppmFileLog[m] && ppmFileLog[m].length).sort();
-  // '전체' 선택 시 전부, 특정 월 선택 시 그 월만
-  const months = (ppmActiveMonth === 'ALL' || !ppmActiveMonth) ? all : all.filter(m => m === ppmActiveMonth);
-  if (!months.length) { box.hidden = true; box.innerHTML = ''; return; }
-  box.hidden = false;
-  box.innerHTML = months.map(m => {
-    const [, mm] = m.split('-');
-    const ymLabel = `${parseInt(mm, 10)}월 · 일간종합성과지표`;
-    const files = ppmFileLog[m];
-    const displayName = files[files.length - 1];
-    const extra = files.length > 1 ? `<div class="f-sub">외 ${files.length - 1}개 파일</div>` : '';
-    return `
-      <div class="file-card" data-ym="${m}">
-        <button class="f-close" type="button" title="${m} 데이터 삭제" data-ym="${m}">×</button>
-        <div class="f-tag">${esc(ymLabel)}</div>
-        <div class="f-title">${esc(displayName)}</div>
-        ${extra}
-      </div>`;
-  }).join('');
-  box.querySelectorAll('.f-close').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const ym = btn.dataset.ym;
-      if (!confirm(`${ym} 데이터를 삭제할까요?`)) return;
-      delete ppmStore[ym];
-      delete ppmFileLog[ym];
-      if (ppmActiveMonth === ym) ppmActiveMonth = null;
-      ppmSave(); ppmRender();
-    });
-  });
+  if (!all.length) { hint.innerHTML = PPM_DEFAULT_HINT; return; }
+  if (ppmActiveMonth === 'ALL' || !ppmActiveMonth) {
+    hint.innerHTML = all.map(m => {
+      const files = ppmFileLog[m];
+      const last = files[files.length - 1];
+      return `<b>${parseInt(m.split('-')[1], 10)}월</b> ${esc(last)}`;
+    }).join(' &nbsp;·&nbsp; ');
+    return;
+  }
+  const files = ppmFileLog[ppmActiveMonth];
+  if (!files || !files.length) { hint.innerHTML = PPM_DEFAULT_HINT; return; }
+  const last = files[files.length - 1];
+  const extra = files.length > 1 ? ` <span style="color:var(--text-hint);">· 외 ${files.length - 1}개</span>` : '';
+  hint.innerHTML = `<b>${parseInt(ppmActiveMonth.split('-')[1], 10)}월</b> ${esc(last)}${extra}`;
 }
 
 function ppmRender() {
