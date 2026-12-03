@@ -501,18 +501,25 @@ function ppmRenderTable() {
     return isOaBoar(e);
   });
 
-  // 카테고리 드롭다운 옵션 — 실제 SKU 있는 카테고리만
+  // 카테고리 드롭다운 옵션 — 실제 SKU 있는 카테고리만. 목록이 바뀐 경우에만 innerHTML 재생성.
   const catSel = document.getElementById('ppm-cat-filter');
   if (catSel) {
     const catSet = new Set();
     for (const e of viewFiltered) catSet.add(e.cat || '(미분류)');
     const cats = Array.from(catSet).sort();
+    const sig = cats.join('|');
+    if (catSel.dataset.sig !== sig) {
+      catSel.innerHTML = `<option value="">전체 카테고리</option>` +
+        cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      catSel.dataset.sig = sig;
+    }
     const cur = ppmCatFilter;
-    catSel.innerHTML = `<option value="">전체 카테고리</option>` +
-      cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    if (cur && cats.includes(cur)) catSel.value = cur;
-    else { catSel.value = ''; ppmCatFilter = ''; }
-    // 카테고리별 뷰에서만 드롭다운 노출
+    if (cur && cats.includes(cur)) {
+      if (catSel.value !== cur) catSel.value = cur;
+    } else {
+      if (catSel.value !== '') catSel.value = '';
+      if (ppmCatFilter) ppmCatFilter = '';
+    }
     catSel.style.display = (view === 'cat') ? '' : 'none';
   }
 
