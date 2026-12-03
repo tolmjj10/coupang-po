@@ -351,14 +351,16 @@ function ppmParseText(text) {
     const gmv = Number(r[12]) || 0;
     const qty = Number(r[13]) || 0;
     const amv = Number(r[16]) || 0;
-    // AMV가 0이면 판매수량도 0으로 간주하고 해당 일자 행 스킵
+    // 1) AMV가 0이면 판매수량도 집계 안 함 (수량/금액 모두 없던 일로)
+    // 2) 판매수량이 마이너스면 AMV가 있어도 수량/금액 모두 없던 일로
+    // 3) 매출액(GMV)이 마이너스인 행도 제외
     if (amv === 0) continue;
-    // 매출액(GMV)이 마이너스(반품/취소로 순액 음수)인 경우 GMV·AMV 모두 집계 제외
+    if (qty < 0) continue;
     if (gmv < 0) continue;
     if (!byMonth[ym]) byMonth[ym] = {};
-    if (!byMonth[ym][sku]) byMonth[ym][sku] = { name, cat, brand, qty: 0, amv: 0, gmv: 0, days: 0 };
+    if (!byMonth[ym][sku]) byMonth[ym][sku] = { name, cat, brand, qty: 0, amv: 0, gmv: 0 };
     const o = byMonth[ym][sku];
-    o.qty += qty; o.amv += amv; o.gmv += gmv; o.days += 1;
+    o.qty += qty; o.amv += amv; o.gmv += gmv;
     if (name && !o.name) o.name = name;
     if (cat && !o.cat) o.cat = cat;
     if (brand && !o.brand) o.brand = brand;
@@ -370,11 +372,10 @@ function ppmMergeByMonth(byMonth, addedMonths) {
   for (const [ym, skuMap] of Object.entries(byMonth)) {
     if (!ppmStore[ym]) ppmStore[ym] = {};
     for (const [sku, v] of Object.entries(skuMap)) {
-      if (!ppmStore[ym][sku]) ppmStore[ym][sku] = { ...v, days: v.days || 0 };
+      if (!ppmStore[ym][sku]) ppmStore[ym][sku] = { ...v };
       else {
         const t = ppmStore[ym][sku];
         t.qty += v.qty; t.amv += v.amv; t.gmv += v.gmv;
-        t.days = (t.days || 0) + (v.days || 0);
         if (v.name && !t.name) t.name = v.name;
         if (v.cat && !t.cat) t.cat = v.cat;
         if (v.brand && !t.brand) t.brand = v.brand;
@@ -475,9 +476,8 @@ function ppmAggregateAll() {
   const out = {};
   for (const sm of Object.values(ppmStore)) {
     for (const [sku, v] of Object.entries(sm)) {
-      if (!out[sku]) out[sku] = { name: v.name, cat: v.cat, brand: v.brand, qty: 0, amv: 0, gmv: 0, days: 0 };
+      if (!out[sku]) out[sku] = { name: v.name, cat: v.cat, brand: v.brand, qty: 0, amv: 0, gmv: 0 };
       out[sku].qty += v.qty; out[sku].amv += v.amv; out[sku].gmv += v.gmv;
-      out[sku].days += (v.days || 0);
       if (v.name && !out[sku].name) out[sku].name = v.name;
       if (v.cat && !out[sku].cat) out[sku].cat = v.cat;
       if (v.brand && !out[sku].brand) out[sku].brand = v.brand;
@@ -564,7 +564,7 @@ function ppmRenderTable() {
     return {
       sku: e.sku, name: mgName || e.name, cat: e.cat || '(미분류)', brand: e.brand,
       price, qty: e.qty, amv: e.amv,
-      avg: e.days ? e.amv / e.days : 0,  // 평균가 = Σ일별AMV ÷ 판매일수
+      avg: e.qty ? e.amv / e.qty : 0,  // 평균가 = Σ일별AMV ÷ Σ판매수량
       gmvR,
       diff,
       diffPct: gmvR ? (diff / gmvR * 100) : 0,
