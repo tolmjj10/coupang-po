@@ -287,12 +287,12 @@ function ppmLoad() {
   try { ppmFileLog = JSON.parse(localStorage.getItem(PPM_FILES_LS) || '{}') || {}; } catch { ppmFileLog = {}; }
   // 과거 버전은 경계 날짜로 로그가 모든 월에 중복됐음. 1회성 리셋 후 재업로드 시 파일명(N) 기준으로 정리됨.
   // 파일명 (N) 기반 분배 도입 시점에서 과거 적재 데이터·로그 모두 초기화
-  if (!localStorage.getItem('ppm_wipe_filename_v1')) {
+  if (!localStorage.getItem('ppm_wipe_filename_v2')) {
     ppmStore = {}; ppmFileLog = {};
     localStorage.removeItem(PPM_LS);
     localStorage.removeItem(PPM_FILES_LS);
     localStorage.removeItem(PPM_ACTIVE_LS);
-    localStorage.setItem('ppm_wipe_filename_v1', 'done');
+    localStorage.setItem('ppm_wipe_filename_v2', 'done');
   }
   ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
 }
