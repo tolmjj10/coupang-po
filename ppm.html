@@ -286,10 +286,13 @@ function ppmLoad() {
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
   try { ppmFileLog = JSON.parse(localStorage.getItem(PPM_FILES_LS) || '{}') || {}; } catch { ppmFileLog = {}; }
   // 과거 버전은 경계 날짜로 로그가 모든 월에 중복됐음. 1회성 리셋 후 재업로드 시 파일명(N) 기준으로 정리됨.
-  if (!localStorage.getItem('ppm_filelog_wipe_v3')) {
-    ppmFileLog = {};
+  // 파일명 (N) 기반 분배 도입 시점에서 과거 적재 데이터·로그 모두 초기화
+  if (!localStorage.getItem('ppm_wipe_filename_v1')) {
+    ppmStore = {}; ppmFileLog = {};
+    localStorage.removeItem(PPM_LS);
     localStorage.removeItem(PPM_FILES_LS);
-    localStorage.setItem('ppm_filelog_wipe_v3', 'done');
+    localStorage.removeItem(PPM_ACTIVE_LS);
+    localStorage.setItem('ppm_wipe_filename_v1', 'done');
   }
   ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
 }
@@ -361,22 +364,39 @@ function ppmMergeByMonth(byMonth, addedMonths) {
   }
 }
 
+// 파일명 끝 '…(N).csv' → YYYY-MM. 연도는 파일명 접두 'YYYYMMDD…'에서, 없으면 올해.
+function ppmMonthFromFilename(name) {
+  const m = String(name || '').match(/\((\d{1,2})\)\.csv$/i);
+  if (!m) return null;
+  const mo = parseInt(m[1], 10);
+  if (!mo || mo < 1 || mo > 12) return null;
+  const y = (String(name).match(/_(\d{4})\d{4}/) || [])[1] || String(new Date().getFullYear());
+  return `${y}-${String(mo).padStart(2, '0')}`;
+}
+
 async function ppmHandleFiles(fileList) {
   const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name));
   if (!files.length) return;
   const addedMonths = new Set();
   for (const f of files) {
     try {
-      const byMonth = await ppmParseCsv(f);
+      const byMonthAll = await ppmParseCsv(f);
+      // 파일명의 (N)이 있으면 그 월 데이터만 반영. 없으면 데이터 전부 반영.
+      const ymByName = ppmMonthFromFilename(f.name);
+      const byMonth = ymByName
+        ? (byMonthAll[ymByName] ? { [ymByName]: byMonthAll[ymByName] } : {})
+        : byMonthAll;
       const fileMonths = new Set();
       ppmMergeByMonth(byMonth, fileMonths);
       for (const ym of fileMonths) addedMonths.add(ym);
-      // 로그는 데이터 '주요 월'(SKU 수가 가장 많은 월) 1곳에만 기록.
-      // 파일명의 (N)은 Chrome 다운로드 순번일 수 있어 신뢰하지 않음.
-      let logYm = null, bestCnt = -1;
-      for (const ym of fileMonths) {
-        const cnt = Object.keys(byMonth[ym] || {}).length;
-        if (cnt > bestCnt) { logYm = ym; bestCnt = cnt; }
+      // 로그 월 결정: 파일명 우선, 없으면 데이터 주요 월
+      let logYm = ymByName;
+      if (!logYm) {
+        let bestCnt = -1;
+        for (const ym of fileMonths) {
+          const cnt = Object.keys(byMonth[ym] || {}).length;
+          if (cnt > bestCnt) { logYm = ym; bestCnt = cnt; }
+        }
       }
       if (logYm) {
         if (!ppmFileLog[logYm]) ppmFileLog[logYm] = [];
