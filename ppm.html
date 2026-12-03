@@ -286,10 +286,10 @@ function ppmLoad() {
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
   try { ppmFileLog = JSON.parse(localStorage.getItem(PPM_FILES_LS) || '{}') || {}; } catch { ppmFileLog = {}; }
   // 과거 버전은 경계 날짜로 로그가 모든 월에 중복됐음. 1회성 리셋 후 재업로드 시 파일명(N) 기준으로 정리됨.
-  if (!localStorage.getItem('ppm_filelog_wipe_v2')) {
+  if (!localStorage.getItem('ppm_filelog_wipe_v3')) {
     ppmFileLog = {};
     localStorage.removeItem(PPM_FILES_LS);
-    localStorage.setItem('ppm_filelog_wipe_v2', 'done');
+    localStorage.setItem('ppm_filelog_wipe_v3', 'done');
   }
   ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
 }
@@ -361,17 +361,6 @@ function ppmMergeByMonth(byMonth, addedMonths) {
   }
 }
 
-// 파일명의 '…(N).csv' 접미사(N=월)를 뽑아 YYYY-MM으로 변환. 없으면 null.
-function ppmMonthFromFilename(name) {
-  const m = String(name || '').match(/\((\d{1,2})\)\.csv$/i);
-  if (!m) return null;
-  const mo = parseInt(m[1], 10);
-  if (!mo || mo < 1 || mo > 12) return null;
-  // 파일명의 접두 날짜(YYYYMMDD…)에서 연도 추출, 없으면 올해
-  const y = (String(name).match(/_(\d{4})\d{4}/) || [])[1] || String(new Date().getFullYear());
-  return `${y}-${String(mo).padStart(2, '0')}`;
-}
-
 async function ppmHandleFiles(fileList) {
   const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name));
   if (!files.length) return;
@@ -382,16 +371,13 @@ async function ppmHandleFiles(fileList) {
       const fileMonths = new Set();
       ppmMergeByMonth(byMonth, fileMonths);
       for (const ym of fileMonths) addedMonths.add(ym);
-      // 로그는 파일명의 (N) 기준 1개월에만 기록. 없으면 데이터 기준 최빈월 사용
-      const ymByName = ppmMonthFromFilename(f.name);
-      const logYm = ymByName || (() => {
-        let best = null, bestCnt = -1;
-        for (const ym of fileMonths) {
-          const cnt = Object.keys(byMonth[ym] || {}).length;
-          if (cnt > bestCnt) { best = ym; bestCnt = cnt; }
-        }
-        return best;
-      })();
+      // 로그는 데이터 '주요 월'(SKU 수가 가장 많은 월) 1곳에만 기록.
+      // 파일명의 (N)은 Chrome 다운로드 순번일 수 있어 신뢰하지 않음.
+      let logYm = null, bestCnt = -1;
+      for (const ym of fileMonths) {
+        const cnt = Object.keys(byMonth[ym] || {}).length;
+        if (cnt > bestCnt) { logYm = ym; bestCnt = cnt; }
+      }
       if (logYm) {
         if (!ppmFileLog[logYm]) ppmFileLog[logYm] = [];
         if (!ppmFileLog[logYm].includes(f.name)) ppmFileLog[logYm].push(f.name);
