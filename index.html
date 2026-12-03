@@ -507,8 +507,8 @@
         <svg class="nav-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
       </div>
       <div class="nav-dropdown">
-        <div class="nav-item" data-target="settlement" data-view="monthly"><span>월별정산</span></div>
-        <div class="nav-item" data-target="settlement" data-view="ppm"><span>PPM</span></div>
+        <div class="nav-item" data-target="settlement"><span>월별정산</span></div>
+        <div class="nav-item" data-target="ppm"><span>PPM</span></div>
       </div>
     </div>
 
@@ -601,6 +601,7 @@
     <iframe id="frame-price" data-src="price.html"></iframe>
     <iframe id="frame-sales" data-src="sales.html"></iframe>
     <iframe id="frame-settlement" data-src="settlement.html"></iframe>
+    <iframe id="frame-ppm" data-src="ppm.html"></iframe>
     <div id="changelog-view" class="changelog-view">
       <div class="changelog-view-inner">
         <div class="changelog-head">
@@ -627,7 +628,8 @@
     promotion:  document.getElementById('frame-promotion'),
     price:      document.getElementById('frame-price'),
     sales:      document.getElementById('frame-sales'),
-    settlement: document.getElementById('frame-settlement')
+    settlement: document.getElementById('frame-settlement'),
+    ppm:        document.getElementById('frame-ppm')
   };
 
   function ensureLoaded(target) {

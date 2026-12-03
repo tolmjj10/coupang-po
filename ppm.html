@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>쿠팡 PPM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #fbfbfe; --surface: #ffffff;
+    --border: #ebe6df; --border-strong: #d9d1c8;
+    --text: #2a1a15; --text-hint: #7a706a;
+    --accent: #aa9791; --accent-dark: #8b756c; --accent-light: #f2ede9;
+    --neg: #b05858; --ok: #6e8a6a;
+  }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  body {
+    font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+    background: var(--bg); color: var(--text);
+    -webkit-font-smoothing: antialiased; letter-spacing: -0.01em;
+  }
+  .wrap { max-width: 1720px; margin: 0 auto; width: 100%; box-sizing: border-box;
+          padding: 12px 24px 14px; min-height: 100vh; }
+  header.page { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.024em; margin: 0; color: var(--text); line-height: 1.15; }
+  .map-info { font-size: 11.5px; color: var(--text-hint); }
+
+  /* 드롭존 */
+  .drops { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
+  .drop {
+    background: var(--surface);
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 14px;
+    padding: 22px 16px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    position: relative;
+  }
+  .drop:hover { border-color: var(--accent); background: #fdfbf9; }
+  .drop.dragover { border-color: var(--accent-dark); background: var(--accent-light); }
+  .drop.loaded { border-style: solid; border-color: var(--accent); background: #fdfbf9; }
+  .drop-tag {
+    position: absolute; top: 10px; left: 14px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em;
+    padding: 2px 8px; border-radius: 10px;
+    background: #ece1e8; color: #7a4f6a;
+  }
+  .drop.loaded { border-color: #a07489; }
+  .drop-title { font-size: 12px; font-weight: 700; margin-top: 0; }
+  .drop-hint  { font-size: 10px; color: var(--text-hint); margin-top: 4px; }
+  .drop-path-inline { font-size: 10px; font-weight: 500; opacity: 0.7; letter-spacing: -0.01em; margin-left: 4px; }
+  .drop-file  { font-size: 12px; font-weight: 600; color: var(--accent-dark); margin-top: 8px; word-break: break-all; }
+  .drop-undo {
+    position: absolute; top: 8px; right: 8px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    color: var(--text-hint); font-size: 14px; font-weight: 700; line-height: 1;
+    cursor: pointer; display: none; align-items: center; justify-content: center;
+    padding: 0;
+  }
+  .drop.loaded .drop-undo { display: flex; }
+  .drop-undo:hover { background: #fdebea; border-color: var(--neg); color: var(--neg); }
+  input[type="file"] { display: none; }
+
+  /* 월 탭 */
+  .month-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; }
+  .month-bar .mtab {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-hint); font-size: 12px; font-weight: 600;
+    padding: 5px 11px; border-radius: 7px; cursor: pointer;
+    transition: background .12s, color .12s, border-color .12s;
+  }
+  .month-bar .mtab:hover { color: var(--text); border-color: var(--border-strong); }
+  .month-bar .mtab.has-data { color: var(--text); }
+  .month-bar .mtab.has-data::after { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent-dark); margin-left: 5px; vertical-align: 2px; }
+  .month-bar .mtab.active { background: var(--accent-dark); color: #fff; border-color: var(--accent-dark); }
+  .month-bar .mtab.active.has-data::after { background: #fff; }
+  .month-bar .mtab.all { font-weight: 700; margin-left: 6px; }
+
+  /* 서브 탭 */
+  .sub-tabs {
+    display: inline-flex; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 3px; user-select: none;
+  }
+  .sub-tab {
+    font-size: 12.5px; font-weight: 600; padding: 7px 18px; border-radius: 7px;
+    cursor: pointer; color: var(--text-hint); transition: background .12s, color .12s;
+  }
+  .sub-tab:hover { color: var(--text); }
+  .sub-tab.active { background: var(--accent); color: #fff; }
+
+  /* 결과 박스 */
+  .result-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0;
+    overflow: auto;
+    max-height: calc(100vh - 280px);
+  }
+  .result-box.has-data .empty { display: none; }
+  .empty {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 20px; color: var(--text-hint); font-size: 13px; text-align: center;
+    gap: 8px;
+  }
+  .empty svg { width: 36px; height: 36px; opacity: 0.4; }
+
+  /* PPM 테이블 */
+  table.ppm {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  table.ppm th, table.ppm td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+  table.ppm th { background: #faf7f4; color: var(--text-hint); font-weight: 600; position: sticky; top: 0; z-index: 2; }
+  table.ppm th.left, table.ppm td.left { text-align: left; }
+  table.ppm td.name { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  table.ppm tbody tr:hover { background: #fdfbf9; }
+  table.ppm tfoot td { font-weight: 700; background: #faf7f4; border-top: 2px solid var(--border-strong); }
+  table.ppm .cat-group td.left { font-weight: 700; color: var(--accent-dark); background: #f7f2ec; }
+  .ppm-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .ppm-head .lhs { font-size: 13px; font-weight: 700; }
+  .ppm-head .rhs { font-size: 11.5px; color: var(--text-hint); }
+  .ppm-head .cnt { color: var(--accent-dark); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page">
+    <h1>PPM <span style="font-size:12px; font-weight:500; color:var(--text-hint); margin-left:8px;">SKU별 월 평균 판매가 (AMV ÷ 수량)</span></h1>
+    <div class="map-info" id="map-info">마진 매핑 로드 중…</div>
+  </header>
+
+  <div class="month-bar" id="ppm-month-bar"></div>
+
+  <div class="drops">
+    <div class="drop salesanalysis" id="ppm-drop">
+      <div class="drop-tag">일간종합성과지표 <span class="drop-path-inline">애널리틱스 › 판매분석 › 일간종합성과지표 · <b>기간: 한 달로 설정</b></span></div>
+      <div class="drop-title">일간종합성과지표 CSV</div>
+      <div class="drop-hint">A00065399_SALES_ANALYSIS_…csv · Ctrl+V로 붙여넣기도 가능</div>
+      <div class="drop-file" id="ppm-file" hidden></div>
+      <button class="drop-undo" type="button" title="현재 월 데이터 삭제">×</button>
+      <input type="file" accept=".csv" multiple />
+    </div>
+  </div>
+
+  <div class="ppm-toolbar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0 10px;">
+    <div class="sub-tabs" id="ppm-view-tabs">
+      <div class="sub-tab active" data-pview="sku">SKU별</div>
+      <div class="sub-tab" data-pview="cat">카테고리별</div>
+      <div class="sub-tab" data-pview="oa">오아</div>
+      <div class="sub-tab" data-pview="boar">보아르</div>
+    </div>
+    <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
+      style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
+  </div>
+
+  <div id="ppm-result" class="result-box">
+    <div class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/>
+      </svg>
+      <div>일간종합성과지표 CSV를 업로드하면 월별 SKU 평균가(AMV÷수량)를 집계합니다.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function monthList() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const upto = now.getMonth() + 1;
+  const arr = [];
+  if (upto === 1) arr.push(`${year - 1}-12`);
+  for (let i = 1; i <= upto; i++) arr.push(`${year}-${String(i).padStart(2,'0')}`);
+  return arr;
+}
+
+/* ─────────── margin.html 카테고리 매핑 로드 ─────────── */
+let marginMap = null;  // { sku: { price, name, cat } }
+async function loadMarginMap() {
+  try {
+    const res = await fetch('/api/margin-state', { cache: 'no-store' });
+    if (!res.ok) throw new Error('margin-state ' + res.status);
+    const data = await res.json();
+    const info = document.getElementById('map-info');
+    if (!data || !Array.isArray(data.rows)) { marginMap = {}; if (info) info.textContent = '마진 매핑 없음'; return; }
+    marginMap = {};
+    for (const r of data.rows) {
+      if (!r.sku) continue;
+      marginMap[String(r.sku).trim()] = {
+        price: Number(r.price) || 0,
+        name: r.name || '',
+        cat: r.cat || '',
+      };
+    }
+    if (info) info.textContent = `마진 매핑 ${Object.keys(marginMap).length}개 로드됨`;
+  } catch (e) {
+    console.warn('margin-state 로드 실패', e);
+    marginMap = {};
+    const info = document.getElementById('map-info');
+    if (info) info.textContent = '마진 매핑 로드 실패';
+  }
+}
+
+/* ─────────── PPM 상태 ─────────── */
+const PPM_LS = 'ppm_store_v1';
+const PPM_ACTIVE_LS = 'ppm_active_month';
+let ppmStore = {};
+let ppmActiveMonth = null;
+let ppmActiveView = 'sku';
+let ppmSearch = '';
+const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브'];
+
+function ppmLoad() {
+  try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
+  ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
+}
+function ppmSave() {
+  try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
+  if (ppmActiveMonth) localStorage.setItem(PPM_ACTIVE_LS, ppmActiveMonth);
+}
+
+async function ppmParseCsv(file) {
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let text;
+  if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+    text = new TextDecoder('utf-8').decode(bytes.subarray(3));
+  } else {
+    try { text = new TextDecoder('euc-kr').decode(bytes); }
+    catch { text = new TextDecoder('utf-8').decode(bytes); }
+  }
+  return ppmParseText(text);
+}
+
+function ppmParseText(text) {
+  if (text && text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const firstLine = (text.split(/\r?\n/, 1)[0] || '');
+  const delim = (firstLine.match(/\t/g) || []).length >= (firstLine.match(/,/g) || []).length ? '\t' : ',';
+  const parsed = Papa.parse(text, { header: false, skipEmptyLines: true, delimiter: delim });
+  const rows = parsed.data;
+  const byMonth = {};
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || r.length < 17) continue;
+    const date = String(r[0] || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}/.test(date)) continue;
+    const ym = date.slice(0, 7);
+    const sku = String(r[3] || '').trim();
+    if (!sku) continue;
+    const name = String(r[4] || '').trim();
+    const cat = String(r[8] || '').trim();
+    const brand = String(r[11] || '').trim();
+    const gmv = Number(r[12]) || 0;
+    const qty = Number(r[13]) || 0;
+    const amv = Number(r[16]) || 0;
+    if (!byMonth[ym]) byMonth[ym] = {};
+    if (!byMonth[ym][sku]) byMonth[ym][sku] = { name, cat, brand, qty: 0, amv: 0, gmv: 0 };
+    const o = byMonth[ym][sku];
+    o.qty += qty; o.amv += amv; o.gmv += gmv;
+    if (name && !o.name) o.name = name;
+    if (cat && !o.cat) o.cat = cat;
+    if (brand && !o.brand) o.brand = brand;
+  }
+  return byMonth;
+}
+
+function ppmMergeByMonth(byMonth, addedMonths) {
+  for (const [ym, skuMap] of Object.entries(byMonth)) {
+    if (!ppmStore[ym]) ppmStore[ym] = {};
+    for (const [sku, v] of Object.entries(skuMap)) {
+      if (!ppmStore[ym][sku]) ppmStore[ym][sku] = { ...v };
+      else {
+        const t = ppmStore[ym][sku];
+        t.qty += v.qty; t.amv += v.amv; t.gmv += v.gmv;
+        if (v.name && !t.name) t.name = v.name;
+        if (v.cat && !t.cat) t.cat = v.cat;
+        if (v.brand && !t.brand) t.brand = v.brand;
+      }
+    }
+    addedMonths.add(ym);
+  }
+}
+
+async function ppmHandleFiles(fileList) {
+  const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name));
+  if (!files.length) return;
+  const addedMonths = new Set();
+  for (const f of files) {
+    try {
+      const byMonth = await ppmParseCsv(f);
+      ppmMergeByMonth(byMonth, addedMonths);
+    } catch (e) { console.warn('PPM 파싱 실패', f.name, e); }
+  }
+  if (addedMonths.size) ppmActiveMonth = Array.from(addedMonths).sort().pop();
+  ppmSave(); ppmRender();
+}
+
+function ppmHandleText(text) {
+  if (!text || !text.trim()) return false;
+  const addedMonths = new Set();
+  try {
+    const byMonth = ppmParseText(text);
+    ppmMergeByMonth(byMonth, addedMonths);
+  } catch (e) { console.warn('PPM 붙여넣기 파싱 실패', e); return false; }
+  if (!addedMonths.size) return false;
+  ppmActiveMonth = Array.from(addedMonths).sort().pop();
+  ppmSave(); ppmRender();
+  return true;
+}
+
+function ppmRenderMonthBar() {
+  const bar = document.getElementById('ppm-month-bar');
+  const months = monthList();
+  if (!ppmActiveMonth) {
+    const stored = Object.keys(ppmStore).sort();
+    ppmActiveMonth = stored.length ? stored[stored.length - 1] : (months[months.length - 1] || null);
+  }
+  const tabsHtml = months.map(m => {
+    const has = !!ppmStore[m];
+    const cls = (ppmActiveMonth === m ? 'active' : '') + (has ? ' has-data' : '');
+    return `<button class="mtab ${cls}" data-ym="${m}">${m}</button>`;
+  }).join('');
+  const allHasData = Object.keys(ppmStore).length > 0;
+  const allCls = (ppmActiveMonth === 'ALL' ? 'active' : '') + (allHasData ? ' has-data' : '');
+  const allTab = `<button class="mtab all ${allCls}" data-ym="ALL">전체</button>`;
+  bar.innerHTML = tabsHtml + allTab;
+  bar.querySelectorAll('.mtab').forEach(b => {
+    b.addEventListener('click', () => { ppmActiveMonth = b.dataset.ym; ppmSave(); ppmRender(); });
+  });
+}
+
+function ppmAggregateAll() {
+  const out = {};
+  for (const sm of Object.values(ppmStore)) {
+    for (const [sku, v] of Object.entries(sm)) {
+      if (!out[sku]) out[sku] = { name: v.name, cat: v.cat, brand: v.brand, qty: 0, amv: 0, gmv: 0 };
+      out[sku].qty += v.qty; out[sku].amv += v.amv; out[sku].gmv += v.gmv;
+      if (v.name && !out[sku].name) out[sku].name = v.name;
+      if (v.cat && !out[sku].cat) out[sku].cat = v.cat;
+      if (v.brand && !out[sku].brand) out[sku].brand = v.brand;
+    }
+  }
+  return out;
+}
+
+function ppmIsExcluded(brand, name) {
+  const s = `${brand || ''} ${name || ''}`;
+  return PPM_EXCLUDED_BRANDS.some(k => s.includes(k));
+}
+
+function ppmRenderTable() {
+  const box = document.getElementById('ppm-result');
+  const hasAnyData = Object.keys(ppmStore).length > 0;
+  const monthMap = (ppmActiveMonth === 'ALL')
+    ? (hasAnyData ? ppmAggregateAll() : null)
+    : (ppmActiveMonth ? ppmStore[ppmActiveMonth] : null);
+  if (!monthMap) {
+    box.classList.remove('has-data');
+    box.innerHTML = `<div class="empty"><div>선택한 월에 데이터가 없습니다. CSV를 업로드하세요.</div></div>`;
+    return;
+  }
+  box.classList.add('has-data');
+  const view = ppmActiveView;
+  const mg = (sku) => (marginMap && marginMap[sku]) || null;
+  const priceOf = (sku) => { const m = mg(sku); return m ? m.price : 0; };
+  const fmtWonLocal = (n) => (n==null||isNaN(n)) ? '—' : Math.round(n).toLocaleString('ko-KR');
+  const catOf = (sku, csvCat) => {
+    const m = mg(sku);
+    if (m && m.cat) return m.cat;
+    return csvCat || '';
+  };
+  const entries = Object.entries(monthMap).map(([sku, v]) => ({ sku, ...v, cat: catOf(sku, v.cat) }));
+
+  const q = (ppmSearch || '').trim().toLowerCase();
+  const matchQ = (e) => !q || (
+    (e.sku || '').toLowerCase().includes(q) ||
+    (e.name || '').toLowerCase().includes(q) ||
+    (e.brand || '').toLowerCase().includes(q)
+  );
+
+  let filtered = entries.filter(matchQ);
+  if (view === 'oa')   filtered = filtered.filter(e => (e.brand === '오아') && !ppmIsExcluded(e.brand, e.name));
+  if (view === 'boar') filtered = filtered.filter(e => (e.brand === '보아르') && !ppmIsExcluded(e.brand, e.name));
+
+  if (view === 'cat') {
+    const byCat = {};
+    for (const e of entries.filter(matchQ)) {
+      if (ppmIsExcluded(e.brand, e.name)) continue;
+      const k = e.cat || '(미분류)';
+      if (!byCat[k]) byCat[k] = { qty: 0, amv: 0, n: 0 };
+      byCat[k].qty += e.qty; byCat[k].amv += e.amv; byCat[k].n += 1;
+    }
+    const rows = Object.entries(byCat).map(([cat, v]) => ({ cat, ...v, avg: v.qty ? v.amv / v.qty : 0 }));
+    rows.sort((a, b) => b.amv - a.amv);
+    const totQty = rows.reduce((s, r) => s + r.qty, 0);
+    const totAmv = rows.reduce((s, r) => s + r.amv, 0);
+    box.innerHTML = `
+      <div class="ppm-head">
+        <div class="lhs">카테고리별 · <span class="cnt">${rows.length}개</span></div>
+        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원</div>
+      </div>
+      <table class="ppm">
+        <thead><tr>
+          <th class="left">카테고리</th><th>SKU 수</th><th>월판매량</th><th>평균가</th><th>평균가×판매수량 (AMV)</th>
+        </tr></thead>
+        <tbody>${rows.map(r => `
+          <tr>
+            <td class="left">${esc(r.cat)}</td>
+            <td>${r.n}</td>
+            <td>${r.qty.toLocaleString()}</td>
+            <td>${fmtWonLocal(r.avg)}</td>
+            <td>${fmtWonLocal(r.amv)}</td>
+          </tr>`).join('')}
+        </tbody>
+        <tfoot><tr>
+          <td class="left">합계</td><td></td><td>${totQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(totAmv)}</td>
+        </tr></tfoot>
+      </table>`;
+    return;
+  }
+
+  if (view === 'sku') filtered = filtered.filter(e => !ppmIsExcluded(e.brand, e.name));
+  const rows = filtered.map(e => ({
+    sku: e.sku, name: e.name, cat: e.cat, brand: e.brand,
+    price: priceOf(e.sku),
+    qty: e.qty, amv: e.amv,
+    avg: e.qty ? e.amv / e.qty : 0,
+  }));
+
+  const groupByCat = {};
+  for (const r of rows) {
+    const k = r.cat || '(미분류)';
+    if (!groupByCat[k]) groupByCat[k] = [];
+    groupByCat[k].push(r);
+  }
+  const catKeys = Object.keys(groupByCat).sort((a, b) => {
+    const sumA = groupByCat[a].reduce((s, x) => s + x.amv, 0);
+    const sumB = groupByCat[b].reduce((s, x) => s + x.amv, 0);
+    return sumB - sumA;
+  });
+  const totQty = rows.reduce((s, r) => s + r.qty, 0);
+  const totAmv = rows.reduce((s, r) => s + r.amv, 0);
+  const label = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : '전체';
+
+  box.innerHTML = `
+    <div class="ppm-head">
+      <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
+      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원</div>
+    </div>
+    <table class="ppm">
+      <thead><tr>
+        <th class="left">SKU</th><th class="left">SKU명</th><th>상시가</th><th>월판매량</th><th>평균가</th><th>평균가×판매수량 (AMV)</th>
+      </tr></thead>
+      <tbody>${catKeys.map(cat => {
+        const list = groupByCat[cat].sort((a, b) => b.amv - a.amv);
+        const cQty = list.reduce((s, r) => s + r.qty, 0);
+        const cAmv = list.reduce((s, r) => s + r.amv, 0);
+        return `
+          <tr class="cat-group"><td class="left" colspan="3">${esc(cat)}</td><td>${cQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(cAmv)}</td></tr>
+          ${list.map(r => `
+            <tr>
+              <td class="left">${esc(r.sku)}</td>
+              <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
+              <td>${r.price ? fmtWonLocal(r.price) : '—'}</td>
+              <td>${r.qty.toLocaleString()}</td>
+              <td>${fmtWonLocal(r.avg)}</td>
+              <td>${fmtWonLocal(r.amv)}</td>
+            </tr>`).join('')}
+        `;
+      }).join('')}</tbody>
+      <tfoot><tr>
+        <td class="left" colspan="3">합계</td><td>${totQty.toLocaleString()}</td><td></td><td>${fmtWonLocal(totAmv)}</td>
+      </tr></tfoot>
+    </table>`;
+}
+
+function ppmRender() {
+  ppmRenderMonthBar();
+  ppmRenderTable();
+}
+
+function ppmSetupDrop() {
+  const drop = document.getElementById('ppm-drop');
+  if (!drop) return;
+  const input = drop.querySelector('input[type="file"]');
+  const undoBtn = drop.querySelector('.drop-undo');
+  drop.addEventListener('click', (e) => {
+    if (e.target === undoBtn || undoBtn.contains(e.target)) return;
+    input.click();
+  });
+  input.addEventListener('change', e => { ppmHandleFiles(e.target.files); input.value = ''; });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); drop.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files) ppmHandleFiles(e.dataTransfer.files);
+  });
+  undoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!ppmActiveMonth) return;
+    if (!confirm(`${ppmActiveMonth} 데이터를 삭제할까요?`)) return;
+    delete ppmStore[ppmActiveMonth];
+    ppmActiveMonth = null;
+    ppmSave(); ppmRender();
+  });
+  const search = document.getElementById('ppm-search');
+  if (search) {
+    let t = null;
+    search.value = ppmSearch;
+    search.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(() => { ppmSearch = search.value || ''; ppmRenderTable(); }, 120);
+    });
+  }
+  // Ctrl+V 붙여넣기
+  document.addEventListener('paste', (e) => {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
+    const text = e.clipboardData && e.clipboardData.getData('text/plain');
+    if (!text) return;
+    if (ppmHandleText(text)) e.preventDefault();
+  });
+}
+
+document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(el => {
+  el.addEventListener('click', () => {
+    ppmActiveView = el.dataset.pview;
+    document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(t => t.classList.toggle('active', t === el));
+    ppmRenderTable();
+  });
+});
+
+ppmLoad();
+ppmSetupDrop();
+loadMarginMap().then(() => ppmRender());
+ppmRender();
+</script>
+</body>
+</html>
