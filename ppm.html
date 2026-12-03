@@ -55,7 +55,16 @@
   .drop-title { font-size: 12px; font-weight: 700; margin-top: 0; }
   .drop-hint  { font-size: 10px; color: var(--text-hint); margin-top: 4px; }
   .drop-path-inline { font-size: 10px; font-weight: 500; opacity: 0.7; letter-spacing: -0.01em; margin-left: 4px; }
-  .drop-file  { font-size: 12px; font-weight: 600; color: var(--accent-dark); margin-top: 8px; word-break: break-all; }
+  .drop-file  { font-size: 12px; font-weight: 600; color: var(--accent-dark); margin-top: 10px; text-align: left;
+                display: flex; flex-direction: column; gap: 4px; }
+  .drop-file .log-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; padding: 2px 0; }
+  .drop-file .log-ym {
+    display: inline-block; min-width: 36px; padding: 2px 8px; border-radius: 6px;
+    background: var(--accent-dark); color: #fff; font-size: 11px; font-weight: 700; text-align: center;
+  }
+  .drop-file .fname { font-size: 11.5px; font-weight: 500; color: var(--text); word-break: break-all; }
+  .drop-file .fname + .fname { position: relative; padding-left: 10px; }
+  .drop-file .fname + .fname::before { content: '·'; position: absolute; left: 2px; color: var(--text-hint); }
   .drop-undo {
     position: absolute; top: 8px; right: 8px;
     width: 20px; height: 20px; border-radius: 50%;
@@ -248,7 +257,9 @@ async function loadMarginMap() {
 /* ─────────── PPM 상태 ─────────── */
 const PPM_LS = 'ppm_store_v1';
 const PPM_ACTIVE_LS = 'ppm_active_month';
+const PPM_FILES_LS = 'ppm_files_v1';
 let ppmStore = {};
+let ppmFileLog = {};   // { 'YYYY-MM': [filename, ...] }
 let ppmActiveMonth = null;
 let ppmActiveView = 'sku';
 let ppmSearch = '';
@@ -258,10 +269,12 @@ const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑�
 
 function ppmLoad() {
   try { ppmStore = JSON.parse(localStorage.getItem(PPM_LS) || '{}') || {}; } catch { ppmStore = {}; }
+  try { ppmFileLog = JSON.parse(localStorage.getItem(PPM_FILES_LS) || '{}') || {}; } catch { ppmFileLog = {}; }
   ppmActiveMonth = localStorage.getItem(PPM_ACTIVE_LS) || null;
 }
 function ppmSave() {
   try { localStorage.setItem(PPM_LS, JSON.stringify(ppmStore)); } catch {}
+  try { localStorage.setItem(PPM_FILES_LS, JSON.stringify(ppmFileLog)); } catch {}
   if (ppmActiveMonth) localStorage.setItem(PPM_ACTIVE_LS, ppmActiveMonth);
 }
 
@@ -334,7 +347,13 @@ async function ppmHandleFiles(fileList) {
   for (const f of files) {
     try {
       const byMonth = await ppmParseCsv(f);
-      ppmMergeByMonth(byMonth, addedMonths);
+      const fileMonths = new Set();
+      ppmMergeByMonth(byMonth, fileMonths);
+      for (const ym of fileMonths) {
+        addedMonths.add(ym);
+        if (!ppmFileLog[ym]) ppmFileLog[ym] = [];
+        if (!ppmFileLog[ym].includes(f.name)) ppmFileLog[ym].push(f.name);
+      }
     } catch (e) { console.warn('PPM 파싱 실패', f.name, e); }
   }
   if (addedMonths.size) ppmActiveMonth = Array.from(addedMonths).sort().pop();
@@ -349,6 +368,11 @@ function ppmHandleText(text) {
     ppmMergeByMonth(byMonth, addedMonths);
   } catch (e) { console.warn('PPM 붙여넣기 파싱 실패', e); return false; }
   if (!addedMonths.size) return false;
+  const stamp = `(붙여넣기 ${new Date().toLocaleString('ko-KR')})`;
+  for (const ym of addedMonths) {
+    if (!ppmFileLog[ym]) ppmFileLog[ym] = [];
+    ppmFileLog[ym].push(stamp);
+  }
   ppmActiveMonth = Array.from(addedMonths).sort().pop();
   ppmSave(); ppmRender();
   return true;
@@ -596,8 +620,23 @@ function ppmRenderTable() {
   });
 }
 
+function ppmRenderFileLog() {
+  const box = document.getElementById('ppm-file');
+  if (!box) return;
+  const months = Object.keys(ppmFileLog).filter(m => ppmFileLog[m] && ppmFileLog[m].length).sort();
+  if (!months.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = months.map(m => {
+    const [y, mm] = m.split('-');
+    const ymLabel = `${parseInt(mm, 10)}월`;
+    const files = ppmFileLog[m].map(n => `<span class="fname">${esc(n)}</span>`).join('');
+    return `<div class="log-row"><span class="log-ym">${ymLabel}</span>${files}</div>`;
+  }).join('');
+}
+
 function ppmRender() {
   ppmRenderMonthBar();
+  ppmRenderFileLog();
   ppmRenderTable();
 }
 
@@ -660,6 +699,7 @@ function ppmSetupDrop() {
     if (!ppmActiveMonth) return;
     if (!confirm(`${ppmActiveMonth} 데이터를 삭제할까요?`)) return;
     delete ppmStore[ppmActiveMonth];
+    delete ppmFileLog[ppmActiveMonth];
     ppmActiveMonth = null;
     ppmSave(); ppmRender();
   });
