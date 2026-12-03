@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   * { box-sizing: border-box; }
   :root {
@@ -129,6 +130,8 @@
   table.ppm th .arr { display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.35; }
   table.ppm th.sorted .arr { opacity: 1; color: var(--accent-dark); }
   table.ppm td.cat-cell { color: var(--accent-dark); font-weight: 600; }
+  table.ppm td.diff { font-weight: 700; }
+  #ppm-download:hover { color: var(--text); border-color: var(--accent-dark); }
   .ppm-head {
     display: flex; align-items: center; justify-content: space-between;
     padding: 10px 14px; border-bottom: 1px solid var(--border);
@@ -173,6 +176,14 @@
       </select>
       <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
         style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
+      <button id="ppm-download" type="button" title="현재 테이블 엑셀 다운로드"
+        style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+      </button>
     </div>
   </div>
 
@@ -518,8 +529,8 @@ function ppmRenderTable() {
     { k: 'cat',  label: '카테고리', left: true },
     { k: 'sku',  label: 'SKU',     left: true },
     { k: 'name', label: 'SKU명',   left: true },
-    { k: 'price', label: '상시가' },
     { k: 'qty',   label: '월판매량' },
+    { k: 'price', label: '상시가' },
     { k: 'avg',   label: '평균가' },
     { k: 'gmvR',  label: '상시가×판매수량 (GMV)' },
     { k: 'amv',   label: '평균가×판매수량 (AMV)' },
@@ -544,20 +555,21 @@ function ppmRenderTable() {
           <td class="left cat-cell">${esc(r.cat)}</td>
           <td class="left">${esc(r.sku)}</td>
           <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
-          <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
           <td>${r.qty.toLocaleString()}</td>
+          <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
           <td>${fmtWonLocal(r.avg)}</td>
           <td>${r.hasPrice ? fmtWonLocal(r.gmvR) : '—'}</td>
           <td>${fmtWonLocal(r.amv)}</td>
-          <td${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
+          <td class="diff"${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
         </tr>`).join('')}</tbody>
       <tfoot><tr>
-        <td class="left" colspan="4">합계</td>
+        <td class="left" colspan="3">합계</td>
         <td>${totQty.toLocaleString()}</td>
+        <td></td>
         <td></td>
         <td>${fmtWonLocal(totGmvR)}</td>
         <td>${fmtWonLocal(totAmv)}</td>
-        <td${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
+        <td class="diff"${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
       </tr></tfoot>
     </table>`;
 
@@ -574,6 +586,33 @@ function ppmRenderTable() {
 function ppmRender() {
   ppmRenderMonthBar();
   ppmRenderTable();
+}
+
+function ppmDownloadXlsx() {
+  const table = document.querySelector('#ppm-result table.ppm');
+  if (!table) { alert('다운로드할 데이터가 없습니다.'); return; }
+  // 화면 테이블(현재 뷰/정렬/필터 반영)을 그대로 xlsx로
+  const wb = XLSX.utils.table_to_book(table, { sheet: 'PPM' });
+  const ws = wb.Sheets['PPM'];
+  // 숫자 셀의 콤마 문자열을 숫자로 복원 (DOM 텍스트는 "1,234" 형태)
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for (let R = range.s.r; R <= range.e.r; ++R) {
+    for (let C = range.s.c; C <= range.e.c; ++C) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      const cell = ws[addr];
+      if (!cell || cell.t !== 's') continue;
+      const v = String(cell.v || '').trim();
+      if (!v || v === '—') continue;
+      if (/^-?[\d,]+$/.test(v)) {
+        const n = Number(v.replace(/,/g, ''));
+        if (!isNaN(n)) { cell.t = 'n'; cell.v = n; cell.z = '#,##0'; }
+      }
+    }
+  }
+  const view = ppmActiveView;
+  const viewLabel = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : view === 'cat' ? '카테고리별' : 'SKU별';
+  const ym = (ppmActiveMonth === 'ALL') ? '전체' : (ppmActiveMonth || 'ALL');
+  XLSX.writeFile(wb, `PPM_${ym}_${viewLabel}.xlsx`);
 }
 
 function ppmSetupDrop() {
@@ -604,6 +643,8 @@ function ppmSetupDrop() {
   if (catSel) {
     catSel.addEventListener('change', () => { ppmCatFilter = catSel.value || ''; ppmRenderTable(); });
   }
+  const dl = document.getElementById('ppm-download');
+  if (dl) dl.addEventListener('click', ppmDownloadXlsx);
   const search = document.getElementById('ppm-search');
   if (search) {
     let t = null;
