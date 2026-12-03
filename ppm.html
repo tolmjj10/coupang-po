@@ -677,7 +677,9 @@ function ppmRenderTable() {
 function ppmRenderFileLog() {
   const box = document.getElementById('ppm-file');
   if (!box) return;
-  const months = Object.keys(ppmFileLog).filter(m => ppmFileLog[m] && ppmFileLog[m].length).sort();
+  const all = Object.keys(ppmFileLog).filter(m => ppmFileLog[m] && ppmFileLog[m].length).sort();
+  // '전체' 선택 시 전부, 특정 월 선택 시 그 월만
+  const months = (ppmActiveMonth === 'ALL' || !ppmActiveMonth) ? all : all.filter(m => m === ppmActiveMonth);
   if (!months.length) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   box.innerHTML = months.map(m => {
