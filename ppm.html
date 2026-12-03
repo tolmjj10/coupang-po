@@ -145,7 +145,7 @@
 <body>
 <div class="wrap">
   <header class="page">
-    <h1>PPM <span style="font-size:12px; font-weight:500; color:var(--text-hint); margin-left:8px;">SKU별 월 평균 판매가 (AMV ÷ 수량)</span></h1>
+    <h1>PPM</h1>
     <div class="map-info" id="map-info">마진 매핑 로드 중…</div>
   </header>
 
@@ -466,7 +466,7 @@ function ppmRenderTable() {
     box.innerHTML = `
       <div class="ppm-head">
         <div class="lhs">카테고리별 · <span class="cnt">${rows.length}개</span></div>
-        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
+        <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
       </div>
       <table class="ppm">
         <thead><tr>
@@ -546,7 +546,7 @@ function ppmRenderTable() {
   box.innerHTML = `
     <div class="ppm-head">
       <div class="lhs">${label} · <span class="cnt">${rows.length}개 SKU</span></div>
-      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
+      <div class="rhs">${ppmActiveMonth === 'ALL' ? '전체' : ppmActiveMonth} · 월판매량 ${totQty.toLocaleString()} · GMV ${fmtWonLocal(totGmvR)}원 · AMV ${fmtWonLocal(totAmv)}원 · 차액 ${fmtWonLocal(totDiff)}원</div>
     </div>
     <table class="ppm">
       <thead><tr>${thHtml}</tr></thead>
