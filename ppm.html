@@ -79,6 +79,7 @@
 
   /* 월 탭 */
   .month-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; }
+  .month-bar .spacer { flex: 1; }
   .month-bar .mtab {
     background: var(--surface); border: 1px solid var(--border);
     color: var(--text-hint); font-size: 12px; font-weight: 600;
@@ -191,7 +192,6 @@
       </select>
       <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
         style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
-      <button id="ppm-batch" class="batch-btn" type="button" title="폴더 선택 → SALES_ANALYSIS CSV 전부 자동 업로드 (월별 자동 분류)">📁 전체 파일 일괄 처리</button>
       <input id="ppm-batch-input" type="file" accept=".csv" multiple webkitdirectory directory style="display:none">
       <button id="ppm-download" type="button" title="현재 테이블 엑셀 다운로드"
         style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
@@ -393,10 +393,14 @@ function ppmRenderMonthBar() {
   const allHasData = Object.keys(ppmStore).length > 0;
   const allCls = (ppmActiveMonth === 'ALL' ? 'active' : '') + (allHasData ? ' has-data' : '');
   const allTab = `<button class="mtab all ${allCls}" data-ym="ALL">전체</button>`;
-  bar.innerHTML = tabsHtml + allTab;
+  const batchBtn = `<div class="spacer"></div><button id="ppm-batch" class="batch-btn" type="button" title="폴더 선택 → SALES_ANALYSIS CSV 전부 자동 업로드 (월별 자동 분류)">📁 전체 파일 일괄 처리</button>`;
+  bar.innerHTML = tabsHtml + allTab + batchBtn;
   bar.querySelectorAll('.mtab').forEach(b => {
     b.addEventListener('click', () => { ppmActiveMonth = b.dataset.ym; ppmSave(); ppmRender(); });
   });
+  const bb = document.getElementById('ppm-batch');
+  const bi = document.getElementById('ppm-batch-input');
+  if (bb && bi) bb.addEventListener('click', () => bi.click());
 }
 
 function ppmAggregateAll() {
@@ -449,12 +453,13 @@ function ppmRenderTable() {
   );
   const matchCat = (e) => !ppmCatFilter || (e.cat || '(미분류)') === ppmCatFilter;
 
-  // 뷰별 1차 필터링 (제외브랜드/오아/보아르) — 카테고리 필터는 제외해서 드롭다운 옵션용 pool 구성
+  // 뷰별 1차 필터링 — 공통: 오아/보아르 브랜드만 유지
+  const isOaBoar = (e) => (e.brand === '오아' || e.brand === '보아르');
   const viewFiltered = entries.filter(matchQ).filter(e => {
-    if (view === 'oa')   return e.brand === '오아'   && !ppmIsExcluded(e.brand, e.name);
-    if (view === 'boar') return e.brand === '보아르' && !ppmIsExcluded(e.brand, e.name);
-    if (view === 'sku')  return !ppmIsExcluded(e.brand, e.name);
-    return !ppmIsExcluded(e.brand, e.name);
+    if (ppmIsExcluded(e.brand, e.name)) return false;
+    if (view === 'oa')   return e.brand === '오아';
+    if (view === 'boar') return e.brand === '보아르';
+    return isOaBoar(e);
   });
 
   // 카테고리 드롭다운 옵션 — 실제 SKU 있는 카테고리만
@@ -528,8 +533,9 @@ function ppmRenderTable() {
     const price = priceOf(e.sku);
     const gmvR = price * e.qty;
     const diff = gmvR - e.amv;
+    const mgName = (mg(e.sku) && mg(e.sku).name) || '';
     return {
-      sku: e.sku, name: e.name, cat: e.cat || '(미분류)', brand: e.brand,
+      sku: e.sku, name: mgName || e.name, cat: e.cat || '(미분류)', brand: e.brand,
       price, qty: e.qty, amv: e.amv,
       avg: e.qty ? e.amv / e.qty : 0,
       gmvR,
@@ -709,12 +715,11 @@ function ppmSetupDrop() {
   }
   const dl = document.getElementById('ppm-download');
   if (dl) dl.addEventListener('click', ppmDownloadXlsx);
-  const batchBtn = document.getElementById('ppm-batch');
+  // 일괄처리 버튼은 월탭바에서 매 렌더마다 재삽입됨. input change만 여기서 1회 바인딩.
   const batchInput = document.getElementById('ppm-batch-input');
-  if (batchBtn && batchInput) {
-    batchBtn.addEventListener('click', () => batchInput.click());
+  if (batchInput) {
     batchInput.addEventListener('change', (e) => {
-      const files = Array.from(e.target.files || []).filter(f => /SALES_ANALYSIS.*\.csv$/i.test(f.name) || /\.csv$/i.test(f.name));
+      const files = Array.from(e.target.files || []).filter(f => /\.csv$/i.test(f.name));
       if (files.length) ppmHandleFiles(files);
       batchInput.value = '';
     });
