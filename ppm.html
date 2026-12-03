@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
   * { box-sizing: border-box; }
   :root {
@@ -683,17 +683,27 @@ function ppmDownloadXlsx() {
       if (cell.t !== 's') continue;
       const v = String(cell.v || '').trim();
       if (!v || v === '—') continue;
-      // 숫자(#,##0) 복원
-      if (/^-?[\d,]+$/.test(v)) {
-        const n = Number(v.replace(/,/g, ''));
-        if (!isNaN(n)) { cell.t = 'n'; cell.v = n; cell.z = '#,##0'; }
-        continue;
-      }
-      // 퍼센트 복원 (e.g. "12.3%" → 0.123, 0.0% 서식)
+      // 퍼센트("12.3%") → 실수 비율(0.123) + 0.0% 서식 → Excel 표시는 '12.3%'
       const pm = v.match(/^(-?\d+(?:\.\d+)?)\s*%$/);
       if (pm) {
         const n = Number(pm[1]);
-        if (!isNaN(n)) { cell.t = 'n'; cell.v = n / 100; cell.z = '0.0%'; }
+        if (!isNaN(n)) {
+          cell.t = 'n';
+          cell.v = n / 100;
+          cell.z = '0.0%';
+          cell.s = Object.assign({}, cell.s, { numFmt: '0.0%' });
+        }
+        continue;
+      }
+      // 일반 숫자: 쉼표 서식
+      if (/^-?[\d,]+$/.test(v)) {
+        const n = Number(v.replace(/,/g, ''));
+        if (!isNaN(n)) {
+          cell.t = 'n';
+          cell.v = n;
+          cell.z = '#,##0';
+          cell.s = Object.assign({}, cell.s, { numFmt: '#,##0' });
+        }
       }
     }
   }
