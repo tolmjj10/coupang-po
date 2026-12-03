@@ -161,8 +161,14 @@
       <div class="sub-tab" data-pview="oa">오아</div>
       <div class="sub-tab" data-pview="boar">보아르</div>
     </div>
-    <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
-      style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
+    <div style="display:flex; gap:6px;">
+      <select id="ppm-cat-filter"
+        style="padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff; color:var(--text); cursor:pointer;">
+        <option value="">전체 카테고리</option>
+      </select>
+      <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
+        style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
+    </div>
   </div>
 
   <div id="ppm-result" class="result-box">
@@ -222,6 +228,7 @@ let ppmStore = {};
 let ppmActiveMonth = null;
 let ppmActiveView = 'sku';
 let ppmSearch = '';
+let ppmCatFilter = '';
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브'];
 
 function ppmLoad() {
@@ -385,14 +392,31 @@ function ppmRenderTable() {
   };
   const entries = Object.entries(monthMap).map(([sku, v]) => ({ sku, ...v, cat: catOf(sku, v.cat) }));
 
+  // 카테고리 드롭다운 옵션 동기화 (현재 월 entries 기준)
+  const catSel = document.getElementById('ppm-cat-filter');
+  if (catSel) {
+    const catSet = new Set();
+    for (const e of entries) catSet.add(e.cat || '(미분류)');
+    const cats = Array.from(catSet).sort();
+    const cur = ppmCatFilter;
+    catSel.innerHTML = `<option value="">전체 카테고리</option>` +
+      cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if (cur && cats.includes(cur)) catSel.value = cur;
+    else { catSel.value = ''; ppmCatFilter = ''; }
+    // SKU별/오아/보아르에서만 노출 (카테고리별 뷰에선 숨김)
+    catSel.style.display = (view === 'cat') ? 'none' : '';
+  }
+
   const q = (ppmSearch || '').trim().toLowerCase();
   const matchQ = (e) => !q || (
     (e.sku || '').toLowerCase().includes(q) ||
     (e.name || '').toLowerCase().includes(q) ||
     (e.brand || '').toLowerCase().includes(q)
   );
+  const matchCat = (e) => !ppmCatFilter || (e.cat || '(미분류)') === ppmCatFilter;
 
   let filtered = entries.filter(matchQ);
+  if (view !== 'cat') filtered = filtered.filter(matchCat);
   if (view === 'oa')   filtered = filtered.filter(e => (e.brand === '오아') && !ppmIsExcluded(e.brand, e.name));
   if (view === 'boar') filtered = filtered.filter(e => (e.brand === '보아르') && !ppmIsExcluded(e.brand, e.name));
 
@@ -517,6 +541,10 @@ function ppmSetupDrop() {
     ppmActiveMonth = null;
     ppmSave(); ppmRender();
   });
+  const catSel = document.getElementById('ppm-cat-filter');
+  if (catSel) {
+    catSel.addEventListener('change', () => { ppmCatFilter = catSel.value || ''; ppmRenderTable(); });
+  }
   const search = document.getElementById('ppm-search');
   if (search) {
     let t = null;
