@@ -527,7 +527,7 @@
       <div class="drop salesanalysis" id="ppm-drop" style="padding:22px 16px 14px;">
         <div class="drop-tag">일간종합성과지표 <span class="drop-path-inline">애널리틱스 › 판매분석 › 일간종합성과지표 · <b>기간: 한 달로 설정</b></span></div>
         <div class="drop-title">일간종합성과지표 CSV</div>
-        <div class="drop-hint">A00065399_SALES_ANALYSIS_…csv</div>
+        <div class="drop-hint">A00065399_SALES_ANALYSIS_…csv · Ctrl+V로 붙여넣기도 가능</div>
         <div class="drop-file" id="ppm-file" hidden></div>
         <button class="drop-undo" type="button" title="현재 월 데이터 삭제">×</button>
         <input type="file" accept=".csv" multiple />
@@ -602,8 +602,15 @@ async function ppmParseCsv(file) {
     try { text = new TextDecoder('euc-kr').decode(bytes); }
     catch { text = new TextDecoder('utf-8').decode(bytes); }
   }
-  // 탭 구분자 명시 (파일이 TSV 형식)
-  const parsed = Papa.parse(text, { header: false, skipEmptyLines: true, delimiter: '\t' });
+  return ppmParseText(text);
+}
+
+function ppmParseText(text) {
+  if (text && text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  // 탭/콤마 자동 판별 (헤더행 기준)
+  const firstLine = (text.split(/\r?\n/, 1)[0] || '');
+  const delim = (firstLine.match(/\t/g) || []).length >= (firstLine.match(/,/g) || []).length ? '\t' : ',';
+  const parsed = Papa.parse(text, { header: false, skipEmptyLines: true, delimiter: delim });
   const rows = parsed.data;
   // byMonth[YYYY-MM][sku] = { name, cat, brand, qty, amv, gmv }
   const byMonth = {};
@@ -632,6 +639,23 @@ async function ppmParseCsv(file) {
   return byMonth;
 }
 
+function ppmMergeByMonth(byMonth, addedMonths) {
+  for (const [ym, skuMap] of Object.entries(byMonth)) {
+    if (!ppmStore[ym]) ppmStore[ym] = {};
+    for (const [sku, v] of Object.entries(skuMap)) {
+      if (!ppmStore[ym][sku]) ppmStore[ym][sku] = { ...v };
+      else {
+        const t = ppmStore[ym][sku];
+        t.qty += v.qty; t.amv += v.amv; t.gmv += v.gmv;
+        if (v.name && !t.name) t.name = v.name;
+        if (v.cat && !t.cat) t.cat = v.cat;
+        if (v.brand && !t.brand) t.brand = v.brand;
+      }
+    }
+    addedMonths.add(ym);
+  }
+}
+
 async function ppmHandleFiles(fileList) {
   const files = Array.from(fileList).filter(f => /\.csv$/i.test(f.name));
   if (!files.length) return;
@@ -639,29 +663,29 @@ async function ppmHandleFiles(fileList) {
   for (const f of files) {
     try {
       const byMonth = await ppmParseCsv(f);
-      for (const [ym, skuMap] of Object.entries(byMonth)) {
-        if (!ppmStore[ym]) ppmStore[ym] = {};
-        for (const [sku, v] of Object.entries(skuMap)) {
-          if (!ppmStore[ym][sku]) ppmStore[ym][sku] = { ...v };
-          else {
-            const t = ppmStore[ym][sku];
-            t.qty += v.qty; t.amv += v.amv; t.gmv += v.gmv;
-            if (v.name && !t.name) t.name = v.name;
-            if (v.cat && !t.cat) t.cat = v.cat;
-            if (v.brand && !t.brand) t.brand = v.brand;
-          }
-        }
-        addedMonths.add(ym);
-      }
+      ppmMergeByMonth(byMonth, addedMonths);
     } catch (e) { console.warn('PPM 파싱 실패', f.name, e); }
   }
   if (addedMonths.size) {
-    // 최신 월로 active 이동
     const latest = Array.from(addedMonths).sort().pop();
     ppmActiveMonth = latest;
   }
   ppmSave();
   ppmRender();
+}
+
+function ppmHandleText(text) {
+  if (!text || !text.trim()) return false;
+  let addedMonths = new Set();
+  try {
+    const byMonth = ppmParseText(text);
+    ppmMergeByMonth(byMonth, addedMonths);
+  } catch (e) { console.warn('PPM 붙여넣기 파싱 실패', e); return false; }
+  if (!addedMonths.size) return false;
+  ppmActiveMonth = Array.from(addedMonths).sort().pop();
+  ppmSave();
+  ppmRender();
+  return true;
 }
 
 function ppmRenderMonthBar() {
@@ -849,6 +873,16 @@ function ppmSetupDrop() {
     delete ppmStore[ppmActiveMonth];
     ppmActiveMonth = null;
     ppmSave(); ppmRender();
+  });
+  // PPM 뷰가 보일 때만 document paste 수신 (입력 포커스가 없어도 Ctrl+V 받기)
+  document.addEventListener('paste', (e) => {
+    const view = document.getElementById('view-ppm');
+    if (!view || view.hidden) return;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) return;
+    const text = e.clipboardData && e.clipboardData.getData('text/plain');
+    if (!text) return;
+    if (ppmHandleText(text)) e.preventDefault();
   });
 }
 
