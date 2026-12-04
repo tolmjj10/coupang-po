@@ -238,6 +238,7 @@ async function loadMarginMap() {
       if (!r.sku) continue;
       marginMap[String(r.sku).trim()] = {
         price: Number(r.price) || 0,
+        cost:  Number(r.cost)  || 0,
         name: r.name || '',
         cat: r.cat || '',
       };
@@ -565,27 +566,33 @@ function ppmRenderTable() {
   if (view === 'cat') filtered = filtered.filter(matchCat);
 
   const rows = filtered.map(e => {
-    const gmvR = e.gmv;                               // GMV = Σ M열(매출액)
-    const price = e.qty ? e.gmv / e.qty : 0;          // 상시가 = GMV ÷ 판매수량
-    const diff = gmvR - e.amv;
-    const mgName = (mg(e.sku) && mg(e.sku).name) || '';
+    const m = mg(e.sku);
+    const price = m ? (Number(m.price) || 0) : 0;                       // 정상가 = margin.html 상시가(price)
+    const cost  = m ? (Number(m.cost)  || 0) : 0;                       // 매입가
+    const mRate = (price && cost) ? (1 - cost / price) : null;          // 쿠팡마진율 = 1 - cost/price
+    const gmvU  = e.qty ? e.gmv / e.qty : 0;                            // GMV(단가) = Σ M열 ÷ 수량
+    const amvU  = e.qty ? e.amv / e.qty : 0;                            // AMV(단가) = Σ Q열 ÷ 수량
+    const priceQ = price * e.qty;                                       // 정상가×판매수량
+    const amvQ   = e.amv;                                               // AMV×판매수량 = Σ Q열
+    const diff   = priceQ - amvQ;                                       // 크롤링차액
+    const mgName = (m && m.name) || '';
     return {
       sku: e.sku, name: mgName || e.name, cat: e.cat || '(미분류)', brand: e.brand,
-      price, qty: e.qty, amv: e.amv,
-      avg: e.qty ? e.amv / e.qty : 0,  // 평균가 = Σ일별AMV ÷ Σ판매수량
-      gmvR,
+      qty: e.qty,
+      price, gmvU, amvU, mRate,
+      priceQ, amvQ,
       diff,
-      diffPct: gmvR ? (diff / gmvR * 100) : 0,
-      hasPrice: e.qty > 0 && e.gmv > 0,
+      diffPct: priceQ ? (diff / priceQ * 100) : 0,
+      hasPrice: price > 0,
     };
   });
 
-  // 정렬 — 상시가 없는 SKU(gmvR/diff가 0)는 숫자 정렬 하단으로 밀어둠
+  // 정렬 — 정상가 없는 SKU는 숫자 정렬 하단으로 밀어둠
   const sortKey = ppmSort.key;
   const dirMul  = ppmSort.dir === 'asc' ? 1 : -1;
   const isStr   = sortKey === 'cat' || sortKey === 'sku' || sortKey === 'name';
   rows.sort((a, b) => {
-    if ((sortKey === 'gmvR' || sortKey === 'diff' || sortKey === 'price') && a.hasPrice !== b.hasPrice) {
+    if ((sortKey === 'price' || sortKey === 'priceQ' || sortKey === 'diff' || sortKey === 'diffPct' || sortKey === 'mRate') && a.hasPrice !== b.hasPrice) {
       return a.hasPrice ? -1 : 1;
     }
     const va = a[sortKey], vb = b[sortKey];
@@ -593,10 +600,10 @@ function ppmRenderTable() {
     return ((va || 0) - (vb || 0)) * dirMul;
   });
 
-  const totQty  = rows.reduce((s, r) => s + r.qty,  0);
-  const totAmv  = rows.reduce((s, r) => s + r.amv,  0);
-  const totGmvR = rows.reduce((s, r) => s + r.gmvR, 0);
-  const totDiff = totGmvR - totAmv;
+  const totQty    = rows.reduce((s, r) => s + r.qty,    0);
+  const totAmvQ   = rows.reduce((s, r) => s + r.amvQ,   0);
+  const totPriceQ = rows.reduce((s, r) => s + (r.hasPrice ? r.priceQ : 0), 0);
+  const totDiff   = totPriceQ - rows.reduce((s, r) => s + (r.hasPrice ? r.amvQ : 0), 0);
   const label = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : '전체';
   const diffCls = (n) => n > 0 ? ' style="color:var(--neg);"' : (n < 0 ? ' style="color:var(--ok);"' : '');
 
@@ -604,13 +611,15 @@ function ppmRenderTable() {
     { k: 'cat',  label: '카테고리', left: true },
     { k: 'sku',  label: 'SKU',     left: true },
     { k: 'name', label: 'SKU명',   left: true },
-    { k: 'qty',   label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량' },
-    { k: 'price', label: '상시가' },
-    { k: 'avg',   label: '평균가' },
-    { k: 'gmvR',  label: '상시가×판매수량 (GMV)' },
-    { k: 'amv',   label: '평균가×판매수량 (AMV)' },
-    { k: 'diff',  label: '크롤링차액' },
-    { k: 'diffPct', label: '크롤링비율' },
+    { k: 'qty',    label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량' },
+    { k: 'price',  label: '정상가' },
+    { k: 'gmvU',   label: 'GMV' },
+    { k: 'amvU',   label: 'AMV' },
+    { k: 'mRate',  label: '쿠팡마진율' },
+    { k: 'priceQ', label: '정상가×판매수량' },
+    { k: 'amvQ',   label: 'AMV×판매수량' },
+    { k: 'diff',   label: '크롤링차액' },
+    { k: 'diffPct',label: '크롤링비율' },
   ];
   const arrow = (k) => sortKey === k ? (ppmSort.dir === 'asc' ? '▲' : '▼') : '▾';
   const thHtml = COLS.map(c => {
@@ -629,9 +638,11 @@ function ppmRenderTable() {
           <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
           <td>${r.qty.toLocaleString()}</td>
           <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
-          <td>${fmtWonLocal(r.avg)}</td>
-          <td>${r.hasPrice ? fmtWonLocal(r.gmvR) : '—'}</td>
-          <td>${fmtWonLocal(r.amv)}</td>
+          <td>${fmtWonLocal(r.gmvU)}</td>
+          <td>${fmtWonLocal(r.amvU)}</td>
+          <td>${r.mRate != null ? (r.mRate * 100).toFixed(1) + '%' : '—'}</td>
+          <td>${r.hasPrice ? fmtWonLocal(r.priceQ) : '—'}</td>
+          <td>${fmtWonLocal(r.amvQ)}</td>
           <td class="diff"${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
           <td class="diff"${r.hasPrice ? diffCls(r.diffPct) : ''}>${r.hasPrice ? r.diffPct.toFixed(1) + '%' : '—'}</td>
         </tr>`).join('')}</tbody>
@@ -640,10 +651,12 @@ function ppmRenderTable() {
         <td>${totQty.toLocaleString()}</td>
         <td></td>
         <td></td>
-        <td>${fmtWonLocal(totGmvR)}</td>
-        <td>${fmtWonLocal(totAmv)}</td>
+        <td></td>
+        <td></td>
+        <td>${fmtWonLocal(totPriceQ)}</td>
+        <td>${fmtWonLocal(totAmvQ)}</td>
         <td class="diff"${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
-        <td class="diff"${diffCls(totDiff)}>${totGmvR ? (totDiff / totGmvR * 100).toFixed(1) + '%' : '—'}</td>
+        <td class="diff"${diffCls(totDiff)}>${totPriceQ ? (totDiff / totPriceQ * 100).toFixed(1) + '%' : '—'}</td>
       </tr></tfoot>
     </table>`;
 
