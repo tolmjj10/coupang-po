@@ -565,8 +565,8 @@ function ppmRenderTable() {
   if (view === 'cat') filtered = filtered.filter(matchCat);
 
   const rows = filtered.map(e => {
-    const price = priceOf(e.sku);
-    const gmvR = price * e.qty;
+    const gmvR = e.gmv;                               // GMV = Σ M열(매출액)
+    const price = e.qty ? e.gmv / e.qty : 0;          // 상시가 = GMV ÷ 판매수량
     const diff = gmvR - e.amv;
     const mgName = (mg(e.sku) && mg(e.sku).name) || '';
     return {
@@ -576,7 +576,7 @@ function ppmRenderTable() {
       gmvR,
       diff,
       diffPct: gmvR ? (diff / gmvR * 100) : 0,
-      hasPrice: !!price,
+      hasPrice: e.qty > 0 && e.gmv > 0,
     };
   });
 
