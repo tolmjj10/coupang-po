@@ -615,6 +615,8 @@ function ppmRenderTable() {
     { k: 'name', label: 'SKU명',   left: true },
     { k: 'qty',    label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량' },
     { k: 'price',  label: '정상가' },
+    { k: 'gmvU',   label: 'GMV/판매수량' },
+    { k: 'amvU',   label: 'AMV/판매수량' },
     { k: 'mRate',  label: '쿠팡마진율' },
     { k: 'priceQ', label: '정상가×판매수량' },
     { k: 'gmvQ',   label: 'GMV' },
@@ -639,6 +641,8 @@ function ppmRenderTable() {
           <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
           <td>${r.qty.toLocaleString()}</td>
           <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
+          <td>${fmtWonLocal(r.gmvU)}</td>
+          <td>${fmtWonLocal(r.amvU)}</td>
           <td>${r.mRate != null ? (r.mRate * 100).toFixed(1) + '%' : '—'}</td>
           <td>${r.hasPrice ? fmtWonLocal(r.priceQ) : '—'}</td>
           <td>${fmtWonLocal(r.gmvQ)}</td>
@@ -649,6 +653,8 @@ function ppmRenderTable() {
       <tfoot><tr>
         <td class="left" colspan="3">합계</td>
         <td>${totQty.toLocaleString()}</td>
+        <td></td>
+        <td></td>
         <td></td>
         <td></td>
         <td>${fmtWonLocal(totPriceQ)}</td>
