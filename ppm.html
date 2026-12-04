@@ -125,6 +125,7 @@
   table.ppm th, table.ppm td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; }
   table.ppm th { background: #faf7f4; color: var(--text-hint); font-weight: 600; position: sticky; top: 0; z-index: 2; }
   table.ppm th.left, table.ppm td.left { text-align: left; }
+  table.ppm th.center, table.ppm td.center { text-align: center; }
   table.ppm td.name { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.ppm tbody tr:hover { background: #fdfbf9; }
   table.ppm tfoot td {
@@ -613,8 +614,8 @@ function ppmRenderTable() {
     { k: 'cat',  label: '카테고리', left: true },
     { k: 'sku',  label: 'SKU',     left: true },
     { k: 'name', label: 'SKU명',   left: true },
-    { k: 'qty',    label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량' },
-    { k: 'price',  label: '정상가' },
+    { k: 'qty',    label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량', center: true },
+    { k: 'price',  label: '정상 판매가' },
     { k: 'gmvU',   label: '평균 판매가' },
     { k: 'amvU',   label: '할인 판매가' },
     { k: 'mRate',  label: '쿠팡마진율' },
@@ -627,8 +628,8 @@ function ppmRenderTable() {
   const arrow = (k) => sortKey === k ? (ppmSort.dir === 'asc' ? '▲' : '▼') : '▾';
   const thHtml = COLS.map(c => {
     const sortedCls = sortKey === c.k ? ' sorted' : '';
-    const leftCls = c.left ? ' left' : '';
-    return `<th class="sortable${leftCls}${sortedCls}" data-sk="${c.k}">${esc(c.label)}<span class="arr">${arrow(c.k)}</span></th>`;
+    const alignCls = c.left ? ' left' : (c.center ? ' center' : '');
+    return `<th class="sortable${alignCls}${sortedCls}" data-sk="${c.k}">${esc(c.label)}<span class="arr">${arrow(c.k)}</span></th>`;
   }).join('');
 
   box.innerHTML = `
@@ -639,7 +640,7 @@ function ppmRenderTable() {
           <td class="left cat-cell">${esc(r.cat)}</td>
           <td class="left">${esc(r.sku)}</td>
           <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
-          <td>${r.qty.toLocaleString()}</td>
+          <td class="center">${r.qty.toLocaleString()}</td>
           <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
           <td>${fmtWonLocal(r.gmvU)}</td>
           <td>${fmtWonLocal(r.amvU)}</td>
@@ -652,7 +653,7 @@ function ppmRenderTable() {
         </tr>`).join('')}</tbody>
       <tfoot><tr>
         <td class="left" colspan="3">합계</td>
-        <td>${totQty.toLocaleString()}</td>
+        <td class="center">${totQty.toLocaleString()}</td>
         <td></td>
         <td></td>
         <td></td>
