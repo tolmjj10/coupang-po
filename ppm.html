@@ -604,7 +604,7 @@ function ppmRenderTable() {
     { k: 'cat',  label: '카테고리', left: true },
     { k: 'sku',  label: 'SKU',     left: true },
     { k: 'name', label: 'SKU명',   left: true },
-    { k: 'qty',   label: '월판매량' },
+    { k: 'qty',   label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량' },
     { k: 'price', label: '상시가' },
     { k: 'avg',   label: '평균가' },
     { k: 'gmvR',  label: '상시가×판매수량 (GMV)' },
