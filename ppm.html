@@ -126,6 +126,12 @@
   table.ppm th { background: #faf7f4; color: var(--text-hint); font-weight: 600; position: sticky; top: 0; z-index: 2; }
   table.ppm th.left, table.ppm td.left { text-align: left; }
   table.ppm th.center, table.ppm td.center { text-align: center; }
+  /* 컬럼 그룹 틴트 (은은한 구분) */
+  table.ppm th.g-unit,  table.ppm td.g-unit  { background: #fbf7f1; }
+  table.ppm th.g-rate,  table.ppm td.g-rate  { background: #f6f3ee; }
+  table.ppm th.g-total, table.ppm td.g-total { background: #f1f4f8; }
+  table.ppm th.g-start, table.ppm td.g-start { border-left: 1px solid #e3ddd2; }
+  table.ppm tbody tr:hover td { background: #fdfbf9; }
   table.ppm td.name { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.ppm tbody tr:hover { background: #fdfbf9; }
   table.ppm tfoot td {
@@ -614,22 +620,23 @@ function ppmRenderTable() {
     { k: 'cat',  label: '카테고리', left: true },
     { k: 'sku',  label: 'SKU',     left: true },
     { k: 'name', label: 'SKU명',   left: true },
-    { k: 'qty',    label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량', center: true },
-    { k: 'price',  label: '정상 판매가' },
-    { k: 'gmvU',   label: '평균 판매가' },
-    { k: 'amvU',   label: '할인 판매가' },
-    { k: 'mRate',  label: '쿠팡마진율' },
-    { k: 'priceQ', label: '총매출' },
-    { k: 'gmvQ',   label: 'GMV' },
-    { k: 'amvQ',   label: 'AMV' },
-    { k: 'diff',   label: '크롤링차액' },
+    { k: 'qty',    label: ppmActiveMonth === 'ALL' ? '총판매량' : '월판매량', center: true, groupStart: true },
+    { k: 'price',  label: '정상 판매가', group: 'unit', groupStart: true },
+    { k: 'gmvU',   label: '평균 판매가', group: 'unit' },
+    { k: 'amvU',   label: '할인 판매가', group: 'unit' },
+    { k: 'mRate',  label: '쿠팡마진율', group: 'rate', groupStart: true },
+    { k: 'priceQ', label: '총매출', group: 'total', groupStart: true },
+    { k: 'gmvQ',   label: 'GMV',   group: 'total' },
+    { k: 'amvQ',   label: 'AMV',   group: 'total' },
+    { k: 'diff',   label: '크롤링차액', groupStart: true },
     { k: 'diffPct',label: '크롤링비율' },
   ];
   const arrow = (k) => sortKey === k ? (ppmSort.dir === 'asc' ? '▲' : '▼') : '▾';
   const thHtml = COLS.map(c => {
     const sortedCls = sortKey === c.k ? ' sorted' : '';
     const alignCls = c.left ? ' left' : (c.center ? ' center' : '');
-    return `<th class="sortable${alignCls}${sortedCls}" data-sk="${c.k}">${esc(c.label)}<span class="arr">${arrow(c.k)}</span></th>`;
+    const groupCls = (c.group ? ` g-${c.group}` : '') + (c.groupStart ? ' g-start' : '');
+    return `<th class="sortable${alignCls}${groupCls}${sortedCls}" data-sk="${c.k}">${esc(c.label)}<span class="arr">${arrow(c.k)}</span></th>`;
   }).join('');
 
   box.innerHTML = `
@@ -640,28 +647,28 @@ function ppmRenderTable() {
           <td class="left cat-cell">${esc(r.cat)}</td>
           <td class="left">${esc(r.sku)}</td>
           <td class="left name" title="${esc(r.name)}">${esc(r.name)}</td>
-          <td class="center">${r.qty.toLocaleString()}</td>
-          <td>${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
-          <td>${fmtWonLocal(r.gmvU)}</td>
-          <td>${fmtWonLocal(r.amvU)}</td>
-          <td>${r.mRate != null ? (r.mRate * 100).toFixed(1) + '%' : '—'}</td>
-          <td>${r.hasPrice ? fmtWonLocal(r.priceQ) : '—'}</td>
-          <td>${fmtWonLocal(r.gmvQ)}</td>
-          <td>${fmtWonLocal(r.amvQ)}</td>
-          <td class="diff"${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
+          <td class="center g-start">${r.qty.toLocaleString()}</td>
+          <td class="g-unit g-start">${r.hasPrice ? fmtWonLocal(r.price) : '—'}</td>
+          <td class="g-unit">${fmtWonLocal(r.gmvU)}</td>
+          <td class="g-unit">${fmtWonLocal(r.amvU)}</td>
+          <td class="g-rate g-start">${r.mRate != null ? (r.mRate * 100).toFixed(1) + '%' : '—'}</td>
+          <td class="g-total g-start">${r.hasPrice ? fmtWonLocal(r.priceQ) : '—'}</td>
+          <td class="g-total">${fmtWonLocal(r.gmvQ)}</td>
+          <td class="g-total">${fmtWonLocal(r.amvQ)}</td>
+          <td class="diff g-start"${r.hasPrice ? diffCls(r.diff) : ''}>${r.hasPrice ? fmtWonLocal(r.diff) : '—'}</td>
           <td class="diff"${r.hasPrice ? diffCls(r.diffPct) : ''}>${r.hasPrice ? r.diffPct.toFixed(1) + '%' : '—'}</td>
         </tr>`).join('')}</tbody>
       <tfoot><tr>
         <td class="left" colspan="3">합계</td>
-        <td class="center">${totQty.toLocaleString()}</td>
-        <td></td>
-        <td></td>
-        <td></td>
-        <td></td>
-        <td>${fmtWonLocal(totPriceQ)}</td>
-        <td>${fmtWonLocal(totGmvQ)}</td>
-        <td>${fmtWonLocal(totAmvQ)}</td>
-        <td class="diff"${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
+        <td class="center g-start">${totQty.toLocaleString()}</td>
+        <td class="g-unit g-start"></td>
+        <td class="g-unit"></td>
+        <td class="g-unit"></td>
+        <td class="g-rate g-start"></td>
+        <td class="g-total g-start">${fmtWonLocal(totPriceQ)}</td>
+        <td class="g-total">${fmtWonLocal(totGmvQ)}</td>
+        <td class="g-total">${fmtWonLocal(totAmvQ)}</td>
+        <td class="diff g-start"${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
         <td class="diff"${diffCls(totDiff)}>${totPriceQ ? (totDiff / totPriceQ * 100).toFixed(1) + '%' : '—'}</td>
       </tr></tfoot>
     </table>`;
