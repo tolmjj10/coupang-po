@@ -95,6 +95,9 @@
   .kpi.active-in  { border-color: var(--in); box-shadow: 0 0 0 2px rgba(122,138,154,0.16); }
   .kpi.primary { background: #faf6f0; border-color: #e3d8c7; }
   .kpi.primary .kpi-value { font-size: 20px; color: var(--accent-dark, #6b5a4f); }
+  #kpi-amt-card, #kpi-ce, #kpi-nce { cursor: pointer; }
+  #kpi-amt-card:hover, #kpi-ce:hover, #kpi-nce:hover { border-color: #b9a99a; }
+  #kpi-ce.selected, #kpi-nce.selected { background: #efe7db; border-color: #b9a99a; box-shadow: 0 0 0 2px rgba(170,151,145,0.14); }
   .kpi.sub { background: #fafafa; }
   .kpi.sub .kpi-label { padding-left: 8px; text-transform: none; letter-spacing: 0; font-size: 11px; color: #9a8f88; }
   .kpi.sub .kpi-label::before { content: '└ '; opacity: .55; margin-right: 2px; }
@@ -238,7 +241,7 @@
   <div class="kpi-grid">
     <div class="kpi" id="kpi-out"><div class="kpi-label">출고 수량</div><div class="kpi-value" id="k-out">—</div></div>
     <div class="kpi" id="kpi-in"><div class="kpi-label">입고 수량</div><div class="kpi-value" id="k-in">—</div></div>
-    <div class="kpi primary"><div class="kpi-label" id="k-amt-label">매출</div><div class="kpi-value" id="k-amt">—</div></div>
+    <div class="kpi primary selected" id="kpi-amt-card"><div class="kpi-label" id="k-amt-label">매출</div><div class="kpi-value" id="k-amt">—</div></div>
     <div class="kpi sub" id="kpi-ce"><div class="kpi-label">가전 매출</div><div class="kpi-value" id="k-ce">—</div></div>
     <div class="kpi sub" id="kpi-nce"><div class="kpi-label">비가전 매출</div><div class="kpi-value" id="k-nce">—</div></div>
     <div class="kpi"><div class="kpi-label">마진</div><div class="kpi-value" id="k-mgn">—</div></div>
@@ -305,6 +308,7 @@
   let visibleDays = 7;
   let currentBrand = 'all';  // all | oa | voar
   let currentCat = '';       // '' = 전체
+  let ceFilter = 'all';      // all | ce | nce — 매출/가전/비가전 카드 클릭으로 전환
 
   const brandOf = (name) => (name && String(name).trim().startsWith('보아르')) ? 'voar' : 'oa';
   const passesBrandCat = (s) => {
@@ -314,6 +318,12 @@
     if (currentCat && (s.cat || '') !== currentCat) return false;
     return true;
   };
+  const passesCeFilter = (s) => {
+    if (ceFilter === 'all') return true;
+    const isCe = ceSkuSet.has(String(s.id));
+    return ceFilter === 'ce' ? isCe : !isCe;
+  };
+  const passesList = (s) => passesBrandCat(s) && passesCeFilter(s);
   const skuMargin = (id) => {
     const m = marginMap[id];
     if (!m) return 0;
@@ -532,7 +542,7 @@
     const isIn = currentMetric === 'in';
     const q = searchEl.value.trim().toLowerCase();
     let skus = filterAndOverlay(data.metrics[currentMetric] || [], currentMetric, data);
-    skus = skus.filter(passesBrandCat);
+    skus = skus.filter(passesList);
     if (q) {
       skus = skus.filter(s =>
         (s.sn || '').toLowerCase().includes(q) ||
@@ -653,7 +663,7 @@
     }
     // 판매 0인 roster SKU도 베이스로 포함
     for (const id of Object.keys(rosterMap)) ensureAgg(id);
-    let skus = Object.values(skuAgg).filter(passesBrandCat);
+    let skus = Object.values(skuAgg).filter(passesList);
     const q = searchEl.value.trim().toLowerCase();
     if (q) {
       skus = skus.filter(s =>
@@ -768,6 +778,18 @@
     renderKpi(currentMonth);
     refreshPivot();
   });
+
+  // 매출/가전/비가전 카드 클릭 → SKU 목록 필터
+  function setCeFilter(v) {
+    ceFilter = v;
+    document.getElementById('kpi-ce').classList.toggle('selected', v === 'ce');
+    document.getElementById('kpi-nce').classList.toggle('selected', v === 'nce');
+    document.getElementById('kpi-amt-card').classList.toggle('selected', v === 'all');
+    refreshPivot();
+  }
+  document.getElementById('kpi-amt-card').addEventListener('click', () => setCeFilter('all'));
+  document.getElementById('kpi-ce').addEventListener('click',  () => setCeFilter(ceFilter === 'ce'  ? 'all' : 'ce'));
+  document.getElementById('kpi-nce').addEventListener('click', () => setCeFilter(ceFilter === 'nce' ? 'all' : 'nce'));
 
   function updateBrandCounts() {
     let all = 0, oa = 0, voar = 0;
