@@ -93,6 +93,12 @@
   .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; transition: border-color .12s, box-shadow .12s; }
   .kpi.active-out { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(170,151,145,0.14); }
   .kpi.active-in  { border-color: var(--in); box-shadow: 0 0 0 2px rgba(122,138,154,0.16); }
+  .kpi.primary { background: #faf6f0; border-color: #e3d8c7; }
+  .kpi.primary .kpi-value { font-size: 20px; color: var(--accent-dark, #6b5a4f); }
+  .kpi.sub { background: #fafafa; }
+  .kpi.sub .kpi-label { padding-left: 8px; text-transform: none; letter-spacing: 0; font-size: 11px; color: #9a8f88; }
+  .kpi.sub .kpi-label::before { content: '└ '; opacity: .55; margin-right: 2px; }
+  .kpi.sub .kpi-value { font-size: 15px; font-weight: 600; color: #6c6660; }
   .kpi-label { font-size: 10.5px; font-weight: 600; color: var(--text-hint); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
   .kpi-value { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 
@@ -232,9 +238,9 @@
   <div class="kpi-grid">
     <div class="kpi" id="kpi-out"><div class="kpi-label">출고 수량</div><div class="kpi-value" id="k-out">—</div></div>
     <div class="kpi" id="kpi-in"><div class="kpi-label">입고 수량</div><div class="kpi-value" id="k-in">—</div></div>
-    <div class="kpi"><div class="kpi-label" id="k-amt-label">매출</div><div class="kpi-value" id="k-amt">—</div></div>
-    <div class="kpi" id="kpi-ce"><div class="kpi-label">가전 매출</div><div class="kpi-value" id="k-ce">—</div></div>
-    <div class="kpi" id="kpi-nce"><div class="kpi-label">비가전 매출</div><div class="kpi-value" id="k-nce">—</div></div>
+    <div class="kpi primary"><div class="kpi-label" id="k-amt-label">매출</div><div class="kpi-value" id="k-amt">—</div></div>
+    <div class="kpi sub" id="kpi-ce"><div class="kpi-label">가전 매출</div><div class="kpi-value" id="k-ce">—</div></div>
+    <div class="kpi sub" id="kpi-nce"><div class="kpi-label">비가전 매출</div><div class="kpi-value" id="k-nce">—</div></div>
     <div class="kpi"><div class="kpi-label">마진</div><div class="kpi-value" id="k-mgn">—</div></div>
   </div>
 
