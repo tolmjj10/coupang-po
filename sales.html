@@ -89,7 +89,7 @@
   .refresh-btn.spinning svg { animation: refresh-spin .8s linear infinite; }
   @keyframes refresh-spin { to { transform: rotate(360deg); } }
 
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; max-width: 820px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
   .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; transition: border-color .12s, box-shadow .12s; }
   .kpi.active-out { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(170,151,145,0.14); }
   .kpi.active-in  { border-color: var(--in); box-shadow: 0 0 0 2px rgba(122,138,154,0.16); }
