@@ -178,7 +178,7 @@
 
   .dash-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     grid-template-rows: auto auto;
     gap: 14px;
   }
@@ -226,6 +226,25 @@
   .promo-name, .new-name { flex: 1; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .new-days { font-size: 10.5px; font-weight: 700; color: var(--warn); flex-shrink: 0; }
   .new-days.critical { color: var(--neg); }
+
+  /* 어워즈 */
+  .awards-list { display: flex; flex-direction: column; gap: 2px; }
+  .awards-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 4px; border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .awards-row:last-child { border-bottom: 0; }
+  .awards-sku {
+    font-size: 11px; color: var(--text-hint); font-variant-numeric: tabular-nums;
+    min-width: 66px; flex-shrink: 0;
+  }
+  .awards-name { flex: 1; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .awards-dday {
+    font-size: 10.5px; font-weight: 700; color: var(--text-hint);
+    padding: 3px 7px; border-radius: 4px; background: #f3efe9;
+    letter-spacing: -0.01em;
+  }
   .empty-state {
     flex: 1; display: flex; align-items: center; justify-content: center;
     color: var(--text-hint); font-size: 12px; padding: 24px 0;
@@ -556,6 +575,18 @@
               <div class="card-link" data-link="new">전체 보기 →</div>
             </div>
             <div class="new-list" id="new-list"></div>
+          </section>
+
+          <!-- ③ 어워즈 -->
+          <section class="dash-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">진행중인 어워즈</div>
+                <div class="card-sub" id="awards-period">2027.01.01 – 2027.06.20 · 5개월 20일</div>
+              </div>
+              <div class="awards-dday" id="awards-dday"></div>
+            </div>
+            <div class="awards-list" id="awards-list"></div>
           </section>
 
           <!-- ③ 판매 요약 -->
@@ -925,7 +956,39 @@
         }).join('');
       });
 
-    /* ───────── ③ 판매 요약 (실데이터) ─────────
+    /* ───────── ③ 어워즈 (하드코딩) ───────── */
+    (function renderAwards(){
+      const start = '2027-01-01', end = '2027-06-20';
+      const items = [
+        { sku: '69772629', name: '오아클린이워터B-UV-포그밀크' },
+        { sku: '69767288', name: '보아르비드틱S-블랙' },
+        { sku: '69096297', name: '오아클린이퓨어Pro-클라우디블루' },
+        { sku: '50723598', name: '보아르슈즈쏙-화이트' },
+        { sku: '18291047', name: '보아르아가맘마보틀워머' },
+        { sku: '12846215', name: '오아클린이워터B-화이트' },
+        { sku: '12585217', name: '보아르아이워시' },
+      ];
+      const today = new Date(); today.setHours(0,0,0,0);
+      const sd = new Date(start), ed = new Date(end);
+      const dayMs = 86400000;
+      const dd = document.getElementById('awards-dday');
+      if (today < sd) {
+        const n = Math.ceil((sd - today) / dayMs);
+        dd.textContent = `시작 D-${n}`;
+      } else if (today > ed) {
+        dd.textContent = '종료';
+      } else {
+        const n = Math.ceil((ed - today) / dayMs);
+        dd.textContent = `종료 D-${n}`;
+      }
+      document.getElementById('awards-list').innerHTML = items.map(x => `
+        <div class="awards-row">
+          <span class="awards-sku">${x.sku}</span>
+          <span class="awards-name" title="${x.name.replace(/"/g,'&quot;')}">${x.name}</span>
+        </div>`).join('');
+    })();
+
+    /* ───────── ④ 판매 요약 (실데이터) ─────────
        데이터 소스: data/sales-sku/sales-dash.json (oa_ops.mart_sales_daily · partner_name=쿠팡)
        실매출 = sales_amount, 입고매출 = cost_amount */
     let data = []; // 차트에 쓸 6개월 시리즈 (fetch 뒤 채움)
