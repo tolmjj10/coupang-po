@@ -139,6 +139,12 @@
     position: sticky; bottom: 0; z-index: 3;
     box-shadow: 0 -2px 6px rgba(0,0,0,0.04);
   }
+  table.ppm tfoot tr.sub td {
+    font-size: 12px; font-weight: 500; color: var(--text-hint);
+    background: #fcfaf7; border-top: 1px solid var(--border);
+    box-shadow: none;
+  }
+  table.ppm tfoot tr.sub td.left { padding-left: 24px; }
   table.ppm .cat-group td.left { font-weight: 700; color: var(--accent-dark); background: #f7f2ec; }
   table.ppm th.sortable { cursor: pointer; user-select: none; }
   table.ppm th.sortable:hover { color: var(--text); background: #f3ede4; }
@@ -272,6 +278,17 @@ let ppmCatFilter = '';
 let ppmCatDefaulted = false;  // 페이지 로드 후 카테고리별 첫 진입 시 1회만 기본값 적용
 let ppmSort = { key: 'diff', dir: 'desc' };  // SKU 뷰 정렬
 const PPM_EXCLUDED_BRANDS = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive', '바이퍼', '온살', '루메어카이브', '루메아카이브', 'leisure'];
+
+// 가전디지털 SKU 목록 (settlement.html과 동일 소스)
+let ceSkuSet = new Set();
+async function loadCeSkus() {
+  try {
+    const res = await fetch('/settlement/ce_skus.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const arr = await res.json();
+    ceSkuSet = new Set(arr.map(s => String(s)));
+  } catch (e) { console.warn('ce_skus.json 로드 실패:', e); }
+}
 
 function currentYm() {
   // 새로고침 시 '전월' 기본 선택
@@ -608,11 +625,20 @@ function ppmRenderTable() {
     return ((va || 0) - (vb || 0)) * dirMul;
   });
 
-  const totQty    = rows.reduce((s, r) => s + r.qty,    0);
-  const totAmvQ   = rows.reduce((s, r) => s + r.amvQ,   0);
-  const totGmvQ   = rows.reduce((s, r) => s + r.gmvQ,   0);
-  const totPriceQ = rows.reduce((s, r) => s + (r.hasPrice ? r.priceQ : 0), 0);
-  const totDiff   = totPriceQ - rows.reduce((s, r) => s + (r.hasPrice ? r.amvQ : 0), 0);
+  const sumOf = (list) => {
+    const qty    = list.reduce((s, r) => s + r.qty,  0);
+    const amvQ   = list.reduce((s, r) => s + r.amvQ, 0);
+    const gmvQ   = list.reduce((s, r) => s + r.gmvQ, 0);
+    const priceQ = list.reduce((s, r) => s + (r.hasPrice ? r.priceQ : 0), 0);
+    const amvQp  = list.reduce((s, r) => s + (r.hasPrice ? r.amvQ   : 0), 0);
+    return { qty, amvQ, gmvQ, priceQ, diff: priceQ - amvQp };
+  };
+  const ceRows = rows.filter(r => ceSkuSet.has(String(r.sku)));
+  const nceRows = rows.filter(r => !ceSkuSet.has(String(r.sku)));
+  const tAll = sumOf(rows);
+  const tCe  = sumOf(ceRows);
+  const tNce = sumOf(nceRows);
+  const totQty = tAll.qty, totAmvQ = tAll.amvQ, totGmvQ = tAll.gmvQ, totPriceQ = tAll.priceQ, totDiff = tAll.diff;
   const label = view === 'oa' ? '오아' : view === 'boar' ? '보아르' : '전체';
   const diffCls = (n) => n > 0 ? ' style="color:var(--neg);"' : (n < 0 ? ' style="color:var(--ok);"' : '');
 
@@ -670,7 +696,22 @@ function ppmRenderTable() {
         <td class="g-total">${fmtWonLocal(totAmvQ)}</td>
         <td class="diff g-start"${diffCls(totDiff)}>${fmtWonLocal(totDiff)}</td>
         <td class="diff"${diffCls(totDiff)}>${totPriceQ ? (totDiff / totPriceQ * 100).toFixed(1) + '%' : '—'}</td>
-      </tr></tfoot>
+      </tr>
+      ${[['· 가전디지털', tCe], ['· 비가전', tNce]].map(([label, t]) => `
+      <tr class="sub">
+        <td class="left" colspan="3">${label}</td>
+        <td class="center g-start">${t.qty.toLocaleString()}</td>
+        <td class="g-unit g-start"></td>
+        <td class="g-unit"></td>
+        <td class="g-unit"></td>
+        <td class="g-rate g-start"></td>
+        <td class="g-total g-start">${fmtWonLocal(t.priceQ)}</td>
+        <td class="g-total">${fmtWonLocal(t.gmvQ)}</td>
+        <td class="g-total">${fmtWonLocal(t.amvQ)}</td>
+        <td class="diff g-start"${diffCls(t.diff)}>${fmtWonLocal(t.diff)}</td>
+        <td class="diff"${diffCls(t.diff)}>${t.priceQ ? (t.diff / t.priceQ * 100).toFixed(1) + '%' : '—'}</td>
+      </tr>`).join('')}
+      </tfoot>
     </table>`;
 
   box.querySelectorAll('th.sortable').forEach(th => {
@@ -828,7 +869,7 @@ document.querySelectorAll('#ppm-view-tabs .sub-tab').forEach(el => {
 
 ppmLoad();
 ppmSetupDrop();
-loadMarginMap().then(() => ppmRender());
+Promise.all([loadMarginMap(), loadCeSkus()]).then(() => ppmRender());
 ppmRender();
 ppmLoadServer();  // 서버 KV에서 공유 데이터 로드
 </script>
