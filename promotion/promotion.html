@@ -1126,7 +1126,9 @@ function buildGroupedRows(rows, tabType) {
     const rangeText = g.range === '~' ? '(날짜 미지정)' : g.range.replace(/^~/, '(시작일 없음) ~ ').replace(/~$/, ' ~ (종료일 없음)');
     const titlePart = (tabType === '기획전' && g.title) ? ` · <b>${esc(g.title)}</b>` : '';
     const header = `<tr class="group-header"><td colspan="${COLSPAN}">${esc(rangeText)}${titlePart}<span class="group-count">${g.rows.length}건</span></td></tr>`;
-    return header + g.rows.map(r => rowHtml(r, { hideDate: true })).join('');
+    // 즉시할인은 그룹 헤더에 날짜 편집 UI가 없으므로 각 행에서 날짜를 그대로 노출
+    const hideDate = tabType !== '즉시할인';
+    return header + g.rows.map(r => rowHtml(r, { hideDate })).join('');
   }).join('');
 }
 
