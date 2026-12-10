@@ -189,6 +189,10 @@
   body[data-tab="즉시할인"] #tbl td:nth-child(15),
   body[data-tab="즉시할인"] #tbl th:nth-child(17),
   body[data-tab="즉시할인"] #tbl td:nth-child(17) { display: none; }
+  /* 선택 체크박스는 골드박스/타임특가/전체 탭에서만 의미 있음 */
+  body[data-tab="기획전"] #promoSelAll,
+  body[data-tab="즉시할인"] #promoSelAll,
+  body[data-tab="체험단"] #promoSelAll { display: none; }
   /* 기획전 그룹 접기 버튼 */
   .plan-toggle {
     background: transparent; border: none; cursor: pointer;
@@ -1927,7 +1931,7 @@ function wireRow() {
           row.priceEdit = null;
         }
         save();
-        if (k === 'skuId' || k === 'discountRate' || k === 'type' || k === 'date' || k === 'sold' || k === 'qty' || k === 'priceEdit') {
+        if (k === 'skuId' || k === 'discountRate' || k === 'type' || k === 'date' || k === 'endDate' || k === 'title' || k === 'sold' || k === 'qty' || k === 'priceEdit') {
           // 클릭·드롭다운이 완전히 끝난 뒤 재렌더. 인접 select/버튼 클릭이 유실되지 않도록 여유 지연
           scheduleRender();
         }
