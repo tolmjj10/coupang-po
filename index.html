@@ -899,9 +899,9 @@
         if (sku && nm) nameOf[String(sku)] = nm;
       });
 
-      // 골드박스/타임특가: 개별 행. 기획전: (date|endDate|title) 그룹당 1행. 즉시할인: (date|endDate) 그룹당 1행.
+      // 골드박스/타임특가/즉시할인: SKU 개별 행. 기획전: (date|endDate|title) 그룹당 1행.
       const spotRows = rows
-        .filter(r => (r.type === '골드박스' || r.type === '타임특가') && r.date && r.date >= todayStr)
+        .filter(r => (r.type === '골드박스' || r.type === '타임특가' || r.type === '즉시할인') && r.date && (r.endDate || r.date) >= todayStr)
         .map(r => ({ kind:'spot', r }));
       const planMap = new Map();
       rows.filter(r => r.type === '기획전' && r.date && (r.endDate || r.date) >= todayStr)
@@ -910,18 +910,11 @@
             if (!planMap.has(key)) planMap.set(key, { date:r.date, endDate:r.endDate||r.date, title:r.title||'' });
           });
       const planRows = Array.from(planMap.values()).map(g => ({ kind:'plan', r:g }));
-      const instMap = new Map();
-      rows.filter(r => r.type === '즉시할인' && r.date && (r.endDate || r.date) >= todayStr)
-          .forEach(r => {
-            const key = `${r.date}|${r.endDate||r.date}`;
-            if (!instMap.has(key)) instMap.set(key, { date:r.date, endDate:r.endDate||r.date, title:r.title||'' });
-          });
-      const instRows = Array.from(instMap.values()).map(g => ({ kind:'inst', r:g }));
 
-      const upcoming = [...spotRows, ...planRows, ...instRows]
+      const upcoming = [...spotRows, ...planRows]
         .sort((a,b) => {
-          const ka = a.r.date + (a.r.time || (a.kind === 'spot' ? '00' : '24'));
-          const kb = b.r.date + (b.r.time || (b.kind === 'spot' ? '00' : '24'));
+          const ka = a.r.date + (a.r.time || (a.kind === 'plan' ? '24' : '00'));
+          const kb = b.r.date + (b.r.time || (b.kind === 'plan' ? '24' : '00'));
           return ka.localeCompare(kb);
         })
         .slice(0, 5);
@@ -935,28 +928,33 @@
         const dd = diffDays(p.date) * -1; // 미래이므로 양수
         const ddLabel = dd <= 0 ? '진행중' : `D-${dd}`;
         const urgCls = dd <= 1 ? 'urgent' : (dd <= 3 ? 'soon' : '');
-        if (item.kind === 'plan' || item.kind === 'inst') {
+        if (item.kind === 'plan') {
           const sameDay = p.date === p.endDate;
           const rangeText = sameDay ? p.date.slice(5) : `${p.date.slice(5)} ~ ${p.endDate.slice(5)}`;
-          const typeLabel = item.kind === 'plan' ? '기획전' : '즉시할인';
-          const typeCls   = item.kind === 'plan' ? 'plan'   : 'inst';
-          const title = p.title || (item.kind === 'plan' ? '(제목 없음)' : '즉시할인');
+          const title = p.title || '(제목 없음)';
           return `
             <div class="promo-row">
-              <span class="promo-type ${typeCls}">${typeLabel}</span>
+              <span class="promo-type plan">기획전</span>
               <span class="promo-date">${rangeText}</span>
               <span class="promo-name" title="${title.replace(/"/g,'&quot;')}">${title}</span>
               <span class="promo-dday ${urgCls}">${ddLabel}</span>
             </div>`;
         }
-        const cls = p.type === '골드박스' ? 'gold' : 'time';
+        const cls = p.type === '골드박스' ? 'gold' : (p.type === '타임특가' ? 'time' : 'inst');
         const spotDd = ddLabel === '진행중' && dd === 0 ? '오늘' : ddLabel;
         const timeLabel = (p.type === '타임특가' && p.time) ? ` ${p.time}시` : '';
+        // 즉시할인은 기간이 있으면 범위 표시
+        let dateText;
+        if (p.type === '즉시할인' && p.endDate && p.endDate !== p.date) {
+          dateText = `${p.date.slice(5)} ~ ${p.endDate.slice(5)}`;
+        } else {
+          dateText = `${p.date.slice(5)}${timeLabel}`;
+        }
         const name = nameOf[String(p.skuId)] || p.title || (p.skuId ? `SKU ${p.skuId}` : '(이름 없음)');
         return `
           <div class="promo-row">
             <span class="promo-type ${cls}">${p.type}</span>
-            <span class="promo-date">${p.date.slice(5)}${timeLabel}</span>
+            <span class="promo-date">${dateText}</span>
             <span class="promo-name" title="${name.replace(/"/g,'&quot;')}">${name}</span>
             <span class="promo-dday ${urgCls}">${spotDd}</span>
           </div>`;
