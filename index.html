@@ -221,6 +221,7 @@
   .promo-type.gold { background: #efe4ea; color: #6a4a5a; }
   .promo-type.time { background: #e6ece6; color: #4a5748; }
   .promo-type.plan { background: #f5e6d9; color: #8a4a2a; }
+  .promo-type.inst { background: #f5eddb; color: #7a5a1a; }
   .promo-date { font-size: 11.5px; color: var(--text-hint); font-variant-numeric: tabular-nums; min-width: 92px; flex-shrink: 0; }
   .promo-dday { font-size: 10.5px; font-weight: 700; color: var(--text-hint); min-width: 36px; text-align: right; flex-shrink: 0; }
   .promo-dday.urgent { color: var(--neg); }
@@ -559,8 +560,8 @@
           <section class="dash-card">
             <div class="card-head">
               <div>
-                <div class="card-title">예정된 프로모션</div>
-                <div class="card-sub">골드박스 · 타임특가 · 기획전</div>
+                <div class="card-title">프로모션</div>
+                <div class="card-sub">골드박스 · 타임특가 · 기획전 · 즉시할인</div>
               </div>
               <div class="card-link" data-link="promotion">전체 보기 →</div>
             </div>
@@ -898,7 +899,7 @@
         if (sku && nm) nameOf[String(sku)] = nm;
       });
 
-      // 골드박스/타임특가: 개별 행. 기획전: (date|endDate|title) 그룹당 1행.
+      // 골드박스/타임특가: 개별 행. 기획전: (date|endDate|title) 그룹당 1행. 즉시할인: (date|endDate) 그룹당 1행.
       const spotRows = rows
         .filter(r => (r.type === '골드박스' || r.type === '타임특가') && r.date && r.date >= todayStr)
         .map(r => ({ kind:'spot', r }));
@@ -909,11 +910,18 @@
             if (!planMap.has(key)) planMap.set(key, { date:r.date, endDate:r.endDate||r.date, title:r.title||'' });
           });
       const planRows = Array.from(planMap.values()).map(g => ({ kind:'plan', r:g }));
+      const instMap = new Map();
+      rows.filter(r => r.type === '즉시할인' && r.date && (r.endDate || r.date) >= todayStr)
+          .forEach(r => {
+            const key = `${r.date}|${r.endDate||r.date}`;
+            if (!instMap.has(key)) instMap.set(key, { date:r.date, endDate:r.endDate||r.date, title:r.title||'' });
+          });
+      const instRows = Array.from(instMap.values()).map(g => ({ kind:'inst', r:g }));
 
-      const upcoming = [...spotRows, ...planRows]
+      const upcoming = [...spotRows, ...planRows, ...instRows]
         .sort((a,b) => {
-          const ka = a.r.date + (a.r.time || (a.kind === 'plan' ? '24' : '00'));
-          const kb = b.r.date + (b.r.time || (b.kind === 'plan' ? '24' : '00'));
+          const ka = a.r.date + (a.r.time || (a.kind === 'spot' ? '00' : '24'));
+          const kb = b.r.date + (b.r.time || (b.kind === 'spot' ? '00' : '24'));
           return ka.localeCompare(kb);
         })
         .slice(0, 5);
@@ -927,13 +935,15 @@
         const dd = diffDays(p.date) * -1; // 미래이므로 양수
         const ddLabel = dd <= 0 ? '진행중' : `D-${dd}`;
         const urgCls = dd <= 1 ? 'urgent' : (dd <= 3 ? 'soon' : '');
-        if (item.kind === 'plan') {
+        if (item.kind === 'plan' || item.kind === 'inst') {
           const sameDay = p.date === p.endDate;
           const rangeText = sameDay ? p.date.slice(5) : `${p.date.slice(5)} ~ ${p.endDate.slice(5)}`;
-          const title = p.title || '(제목 없음)';
+          const typeLabel = item.kind === 'plan' ? '기획전' : '즉시할인';
+          const typeCls   = item.kind === 'plan' ? 'plan'   : 'inst';
+          const title = p.title || (item.kind === 'plan' ? '(제목 없음)' : '즉시할인');
           return `
             <div class="promo-row">
-              <span class="promo-type plan">기획전</span>
+              <span class="promo-type ${typeCls}">${typeLabel}</span>
               <span class="promo-date">${rangeText}</span>
               <span class="promo-name" title="${title.replace(/"/g,'&quot;')}">${title}</span>
               <span class="promo-dday ${urgCls}">${ddLabel}</span>
