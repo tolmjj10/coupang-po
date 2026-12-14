@@ -220,6 +220,7 @@
   }
   .promo-type.gold { background: #efe4ea; color: #6a4a5a; }
   .promo-type.time { background: #e6ece6; color: #4a5748; }
+  .promo-type.plan { background: #f5e6d9; color: #8a4a2a; }
   .promo-date { font-size: 11.5px; color: var(--text-hint); font-variant-numeric: tabular-nums; min-width: 92px; flex-shrink: 0; }
   .promo-dday { font-size: 10.5px; font-weight: 700; color: var(--text-hint); min-width: 36px; text-align: right; flex-shrink: 0; }
   .promo-dday.urgent { color: var(--neg); }
@@ -559,7 +560,7 @@
             <div class="card-head">
               <div>
                 <div class="card-title">예정된 프로모션</div>
-                <div class="card-sub">골드박스 · 타임특가</div>
+                <div class="card-sub">골드박스 · 타임특가 · 기획전</div>
               </div>
               <div class="card-link" data-link="promotion">전체 보기 →</div>
             </div>
@@ -897,20 +898,49 @@
         if (sku && nm) nameOf[String(sku)] = nm;
       });
 
-      const upcoming = rows
+      // 골드박스/타임특가: 개별 행. 기획전: (date|endDate|title) 그룹당 1행.
+      const spotRows = rows
         .filter(r => (r.type === '골드박스' || r.type === '타임특가') && r.date && r.date >= todayStr)
-        .sort((a,b) => (a.date + (a.time||'00')).localeCompare(b.date + (b.time||'00')))
+        .map(r => ({ kind:'spot', r }));
+      const planMap = new Map();
+      rows.filter(r => r.type === '기획전' && r.date && (r.endDate || r.date) >= todayStr)
+          .forEach(r => {
+            const key = `${r.date}|${r.endDate||r.date}|${r.title||''}`;
+            if (!planMap.has(key)) planMap.set(key, { date:r.date, endDate:r.endDate||r.date, title:r.title||'' });
+          });
+      const planRows = Array.from(planMap.values()).map(g => ({ kind:'plan', r:g }));
+
+      const upcoming = [...spotRows, ...planRows]
+        .sort((a,b) => {
+          const ka = a.r.date + (a.r.time || (a.kind === 'plan' ? '24' : '00'));
+          const kb = b.r.date + (b.r.time || (b.kind === 'plan' ? '24' : '00'));
+          return ka.localeCompare(kb);
+        })
         .slice(0, 5);
 
       if (upcoming.length === 0) {
-        promoList.innerHTML = '<div class="empty-state">예정된 골드박스·타임특가가 없습니다</div>';
+        promoList.innerHTML = '<div class="empty-state">예정된 프로모션이 없습니다</div>';
         return;
       }
-      promoList.innerHTML = upcoming.map(p => {
+      promoList.innerHTML = upcoming.map(item => {
+        const p = item.r;
         const dd = diffDays(p.date) * -1; // 미래이므로 양수
-        const cls = p.type === '골드박스' ? 'gold' : 'time';
-        const ddLabel = dd === 0 ? '오늘' : `D-${dd}`;
+        const ddLabel = dd <= 0 ? '진행중' : `D-${dd}`;
         const urgCls = dd <= 1 ? 'urgent' : (dd <= 3 ? 'soon' : '');
+        if (item.kind === 'plan') {
+          const sameDay = p.date === p.endDate;
+          const rangeText = sameDay ? p.date.slice(5) : `${p.date.slice(5)} ~ ${p.endDate.slice(5)}`;
+          const title = p.title || '(제목 없음)';
+          return `
+            <div class="promo-row">
+              <span class="promo-type plan">기획전</span>
+              <span class="promo-date">${rangeText}</span>
+              <span class="promo-name" title="${title.replace(/"/g,'&quot;')}">${title}</span>
+              <span class="promo-dday ${urgCls}">${ddLabel}</span>
+            </div>`;
+        }
+        const cls = p.type === '골드박스' ? 'gold' : 'time';
+        const spotDd = ddLabel === '진행중' && dd === 0 ? '오늘' : ddLabel;
         const timeLabel = (p.type === '타임특가' && p.time) ? ` ${p.time}시` : '';
         const name = nameOf[String(p.skuId)] || p.title || (p.skuId ? `SKU ${p.skuId}` : '(이름 없음)');
         return `
@@ -918,7 +948,7 @@
             <span class="promo-type ${cls}">${p.type}</span>
             <span class="promo-date">${p.date.slice(5)}${timeLabel}</span>
             <span class="promo-name" title="${name.replace(/"/g,'&quot;')}">${name}</span>
-            <span class="promo-dday ${urgCls}">${ddLabel}</span>
+            <span class="promo-dday ${urgCls}">${spotDd}</span>
           </div>`;
       }).join('');
     }).catch(() => {
