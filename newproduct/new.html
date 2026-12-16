@@ -800,10 +800,30 @@ let tombstones = []; // 사용자가 삭제한 이름(제품명). 자동 재유�
 let data = loadLocal();
 /* 이 탭이 마지막으로 서버와 맞춘 행(JSON). 저장할 때 함께 보내면 서버는 이 탭이 바꾼 값만 최신 상태에 적용한다. */
 let _baseSnap = JSON.stringify(data);
-/* 표 안 입력칸에 입력 중이면 원격 값으로 다시 그리지 않는다 (입력하던 글자가 사라지지 않게). */
+/* 표 안 입력칸에 글자를 입력 중이거나 마우스를 누르고 있으면 표를 다시 그리지 않는다
+   (입력하던 글자가 사라지거나 클릭이 튕기지 않게). 체크박스는 클릭 즉시 반영되므로 제외. */
+let _pointerDownAt = 0;
+document.addEventListener('pointerdown', () => { _pointerDownAt = Date.now(); }, true);
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { _pointerDownAt = 0; }, true));
+window.addEventListener('blur', () => { _pointerDownAt = 0; });
 function _isEditing() {
   const a = document.activeElement;
-  return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !!a.closest('table');
+  if (_pointerDownAt && Date.now() - _pointerDownAt < 10000) return true; // 창 밖에서 손을 떼 pointerup을 놓쳐도 10초 뒤 풀림
+  if (!a || !a.closest || !a.closest('table')) return false;
+  if (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT') return true;
+  return a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|file|range|color)$/i.test(a.type || 'text');
+}
+/* 백그라운드 갱신용 render: 입력 중이면 미뤘다가 입력이 끝나고 잠시 뒤 그린다 */
+let _renderPending = false, _renderRetry = null;
+function renderWhenIdle() {
+  clearTimeout(_renderRetry);
+  if (_isEditing()) {
+    _renderPending = true;
+    _renderRetry = setTimeout(renderWhenIdle, 1500);
+    return;
+  }
+  _renderPending = false;
+  render();
 }
 function _savePayload() {
   return JSON.stringify({ rows: data, base: _baseSnap ? JSON.parse(_baseSnap) : undefined, imported: importedNames, lastExcelProducts, tombstones });
@@ -1132,7 +1152,18 @@ document.addEventListener('keydown', e => {
   if (isUndo) doUndo(); else doRedo();
 });
 
-async function saveRemote() {
+/* 저장은 한 번에 하나씩: 겹쳐 보내면 늦게 온 응답이 기준(base)을 되돌려 남의 입력을 덮을 수 있다 */
+let _saveInFlight = null, _saveAgain = false;
+function saveRemote() {
+  if (_saveInFlight) { _saveAgain = true; return _saveInFlight; }
+  _saveInFlight = _saveRemoteOnce().finally(() => {
+    _saveInFlight = null;
+    if (_saveAgain) { _saveAgain = false; if (_isDirty) saveRemote(); }
+    _reloadIfSafe();
+  });
+  return _saveInFlight;
+}
+async function _saveRemoteOnce() {
   const el = document.getElementById('saveStatus');
   _suppressRemoteLoadUntil = Date.now() + 5000;
   const sentSnap = JSON.stringify(data);
@@ -1165,12 +1196,14 @@ async function saveRemote() {
     }
     if (el) {
       el.textContent = '✓ 공유 저장됨 ' + new Date().toLocaleTimeString('ko-KR');
-      setTimeout(() => { if (el.textContent.startsWith('✓')) el.textContent = ''; }, 2000);
+      setTimeout(() => { if (el.textContent.startsWith('✓')) el.textContent = ''; }, 4000);
     }
     // 신제품 저장 성공 후 마진테이블 동기화 시도 (실패해도 저장 UX엔 영향 X)
     syncToMargin().catch(err => console.warn('[new→margin] sync failed:', err));
   } catch (e) {
-    if (el) el.textContent = '⚠ 로컬만 저장 (' + e.message + ')';
+    /* 실패하면 미저장으로 남겨 1분 자동 저장이 다시 보낸다 (행 삭제처럼 save()를 거치지 않은 변경 포함) */
+    _isDirty = true;
+    if (el) el.textContent = '⚠ 저장 실패 — 1분 안에 자동 재시도 (' + e.message + ')';
     console.warn('[new] remote save failed:', e);
   }
 }
@@ -1254,6 +1287,11 @@ async function syncToMargin() {
 
 function saveNow() {
   clearTimeout(_saveTimer);
+  /* 입력칸에 커서가 남아 있으면 먼저 값을 확정(onchange)시킨 뒤 저장 */
+  const a = document.activeElement;
+  if (a && a.closest && a.closest('table') && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur();
+  const el = document.getElementById('saveStatus');
+  if (el) el.textContent = '저장 중…';
   saveRemote();
 }
 
@@ -2091,6 +2129,34 @@ window.addEventListener('beforeunload', () => {
 });
 window.addEventListener('focus', loadRemote);
 
+/* ── 새 버전 자동 적용 ──
+   수정 배포 후에도 예전에 열어 둔 탭은 옛 코드로 저장한다. 10분마다 페이지가 바뀌었는지 보고,
+   바뀌었으면 미저장·입력 중이 아닐 때(탭이 숨겨졌거나 2분간 조작이 없을 때) 새로고침한다. */
+let _pageSig = null, _updatePending = false, _lastUserInput = Date.now();
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { _lastUserInput = Date.now(); }, true));
+async function checkForUpdate() {
+  try {
+    const res = await fetch(location.pathname, { cache: 'no-store' });
+    if (!res.ok) return;
+    const t = await res.text();
+    let h = 0;
+    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+    const sig = t.length + ':' + h;
+    if (_pageSig === null) _pageSig = sig;
+    else if (sig !== _pageSig) _updatePending = true;
+  } catch(_) {}
+  _reloadIfSafe();
+}
+function _reloadIfSafe() {
+  if (!_updatePending || _isDirty || _saveInFlight || _isEditing()) return;
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // 메모 등 모달 입력 중
+  if (document.hidden || Date.now() - _lastUserInput > 2 * 60 * 1000) location.reload();
+}
+checkForUpdate();
+setInterval(checkForUpdate, 10 * 60 * 1000);
+document.addEventListener('visibilitychange', _reloadIfSafe);
+
 /* ═══════════════════════ 제품 현황 조회 자동 fetch ═══════════════════════ */
 let _xlsxLoading = null;
 function ensureXlsx() {
@@ -2200,10 +2266,12 @@ async function fetchProductStatus() {
       seen.add(name);
       picked.push(name);
     }
-    /* 모델맵을 전역·localStorage 에 저장하여 렌더에서 툴팁으로 활용 */
+    /* 모델맵을 전역·localStorage 에 저장하여 렌더에서 툴팁으로 활용
+       (5분마다 표를 통째로 다시 그리면 입력 중인 칸이 튕기므로, 모델맵이 바뀐 때만 입력이 끝난 뒤 그린다) */
+    const modelBefore = JSON.stringify(window.__productModelMap || {});
     window.__productModelMap = Object.assign(window.__productModelMap || {}, modelMap);
     try { localStorage.setItem('coupang_new_product_models', JSON.stringify(window.__productModelMap)); } catch(_){}
-    render();
+    if (JSON.stringify(window.__productModelMap) !== modelBefore) renderWhenIdle();
 
     /* 신규 판별 — 이전 엑셀 스냅샷(lastExcelProducts)에 없던 제품만 추가
        ※ HTML 현재 상태(삭제 이력 등)와 무관하게 엑셀 diff만으로 결정
@@ -2280,7 +2348,7 @@ async function fetchProductStatus() {
     });
     console.log('[new] ' + toAdd.length + '개 신제품 자동 추가 (이전 엑셀 대비 diff)');
     save();
-    render();
+    renderWhenIdle();
   } catch (e) {
     console.warn('[new] fetchProductStatus 실패:', e.message);
   }

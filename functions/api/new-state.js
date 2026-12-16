@@ -8,12 +8,14 @@
  * 저장은 통째 덮어쓰기가 아니라 병합이다. 열린 탭이 예전 사본을 저장해도
  * 다른 사람이 그사이 입력한 값(상세페이지 URL 등)이 지워지지 않게 한다.
  * - base(그 탭이 마지막으로 받은 행)를 보내면: base → rows 사이에 그 탭이 바꾼 값만 최신 KV에 적용
- * - base 없이 보내는 구버전 탭: 행 id가 같으면 보낸 쪽에 없는 필드는 KV 값을 유지
+ * - base 없이 보내는 구버전 탭: 최근 저장본 중 가장 가까운 것을 base로 추정해 같은 방식으로 병합
  * 응답은 병합된 전체 상태(JSON)다.
  */
 import { logChange } from './_changelog.js';
 
 const KEY = 'new_state';
+const HIST_KEY = 'new_state_hist';
+const HIST_MAX = 15;
 const MAX_BYTES = 2 * 1024 * 1024;
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -92,16 +94,50 @@ export function keepMissingFields(local, current) {
   });
 }
 
-export function mergeState(incoming, current) {
+/* 두 행 목록이 얼마나 다른지 (다른 필드 수, 한쪽에만 있는 행은 크게) */
+function rowsDistance(a, b) {
+  const A = byId(a), B = byId(b);
+  let d = 0;
+  for (const id of new Set([...A.keys(), ...B.keys()])) {
+    const x = A.get(id), y = B.get(id);
+    if (!x || !y) { d += 10; continue; }
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (!same(x[k], y[k])) d++;
+  }
+  return d;
+}
+
+/* 구버전 탭은 base를 안 보낸다 → 최근 저장본 중 보낸 사본과 가장 가까운 것을 그 탭의 base로 본다 (동점이면 최신) */
+export function pickLegacyBase(rows, candidates) {
+  let best = null, bestD = Infinity;
+  for (const c of candidates) {
+    if (!Array.isArray(c)) continue;
+    const d = rowsDistance(c, rows);
+    if (d < bestD) { best = c; bestD = d; }
+  }
+  return best;
+}
+
+export function mergeState(incoming, current, history = []) {
   const rows = Array.isArray(incoming.rows) ? incoming.rows : [];
   if (!current) {
     const { base, ...rest } = incoming;
     return { ...rest, rows };
   }
   const curRows = Array.isArray(current.rows) ? current.rows : [];
-  const mergedRows = Array.isArray(incoming.base)
-    ? mergeRows(incoming.base, rows, curRows)
-    : keepMissingFields(rows, curRows);
+  let mergedRows;
+  if (Array.isArray(incoming.base)) {
+    mergedRows = mergeRows(incoming.base, rows, curRows);
+  } else {
+    // 구버전 탭: 추정 base로 3-way 병합. 그 탭이 지운 행은 삭제 기록(tombstones)에 이름이 있을 때만 지운다.
+    const local = keepMissingFields(rows, curRows);
+    const L = new Set(local.filter(r => r && r.id).map(r => r.id));
+    const C = new Set(curRows.filter(r => r && r.id).map(r => r.id));
+    const tomb = new Set((Array.isArray(incoming.tombstones) ? incoming.tombstones : []).map(s => String(s || '').trim()).filter(Boolean));
+    const deletedHere = r => [r.realName, r.regName].some(n => tomb.has(String(n || '').trim()));
+    const base = (pickLegacyBase(local, [curRows, ...history]) || curRows)
+      .filter(r => !(r && r.id && !L.has(r.id) && C.has(r.id) && !deletedHere(r)));
+    mergedRows = mergeRows(base, local, curRows);
+  }
   const union = (a, b) => [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])];
   return {
     rows: mergedRows,
@@ -141,9 +177,18 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!isPlain(incoming) || !Array.isArray(incoming.rows)) {
     return new Response('rows 배열이 필요합니다', { status: 400 });
   }
-  const prev = await env.STATE_KV.get(KEY);
-  const merged = JSON.stringify(mergeState(incoming, parseState(prev)));
+  const [prev, histRaw] = await Promise.all([env.STATE_KV.get(KEY), env.STATE_KV.get(HIST_KEY)]);
+  let history = [];
+  try { const h = JSON.parse(histRaw || '[]'); if (Array.isArray(h)) history = h.filter(Array.isArray); } catch {}
+  const prevState = parseState(prev);
+  const mergedState = mergeState(incoming, prevState, history);
+  const merged = JSON.stringify(mergedState);
   await env.STATE_KV.put(KEY, merged);
+  // 최근 저장본(행만) 보관 → 구버전 탭의 base 추정용
+  if (!history.length && prevState) history = [prevState.rows];
+  if (!history.length || !same(history[0], mergedState.rows)) {
+    waitUntil(env.STATE_KV.put(HIST_KEY, JSON.stringify([mergedState.rows, ...history].slice(0, HIST_MAX))));
+  }
   waitUntil(logChange(env, '상품 > 신제품', prev, merged));
   return new Response(merged, {
     headers: {
