@@ -405,6 +405,7 @@
   .changelog-change .c-path {
     color: var(--text); font-weight: 700; overflow-wrap: anywhere;
   }
+  .changelog-change .c-completion { grid-column: 1 / -1; }
   .changelog-change .c-values { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; }
   .changelog-change .c-value { min-width: 0; overflow-wrap: anywhere; }
   .changelog-change .c-value-label { color: var(--text-muted); font-size: 11px; margin-right: 5px; }
@@ -1287,14 +1288,16 @@
     function renderOne(c, tab){
       const op = c.op === 'add' || c.op === 'del' ? c.op : 'chg';
       const path = c.path || '';
-      const downloaded = tab === PO_TAB && path.startsWith('downloadedPOs.');
+      if (tab === PO_TAB && /^downloadedPOs(?:\.|$)/.test(path)) {
+        const poNumber = path.slice('downloadedPOs.'.length);
+        const status = op === 'del' ? '완료 표시 해제' : '완료 표시';
+        const label = poNumber ? `발주번호 ${poNumber} · ${status}` : status;
+        return `<div class="c-row"><div class="c-path c-completion">${escapeHtml(label)}</div></div>`;
+      }
       const quantity = tab === PO_TAB && path.startsWith('invValues.');
       let label = prettyPath(path);
       let format = value => fmtVal(value, path);
-      if (downloaded) {
-        label = `발주번호 ${path.slice('downloadedPOs.'.length)} · ${op === 'chg' ? 'PO 완료 시각' : 'PO 완료 표시'}`;
-        format = fmtTs;
-      } else if (quantity) {
+      if (quantity) {
         const item = path.slice('invValues.'.length).replace(/ \(r_\d+\)$/, '');
         const product = /^r_\d+$/.test(item) ? `행 ${item}` : /^\d+$/.test(item) ? `SKU ${item}` : item;
         label = `${product} · 입고수량`;
