@@ -798,6 +798,16 @@ let importedNames = {}; // (구버전 호환용, 더 이상 dedup에 사용하�
 let lastExcelProducts = null; // 마지막으로 처리한 엑셀의 제품명 배열. 이 목록과 diff로 신규 판별
 let tombstones = []; // 사용자가 삭제한 이름(제품명). 자동 재유입 방지용 블랙리스트
 let data = loadLocal();
+/* 이 탭이 마지막으로 서버와 맞춘 행(JSON). 저장할 때 함께 보내면 서버는 이 탭이 바꾼 값만 최신 상태에 적용한다. */
+let _baseSnap = JSON.stringify(data);
+/* 표 안 입력칸에 입력 중이면 원격 값으로 다시 그리지 않는다 (입력하던 글자가 사라지지 않게). */
+function _isEditing() {
+  const a = document.activeElement;
+  return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !!a.closest('table');
+}
+function _savePayload() {
+  return JSON.stringify({ rows: data, base: _baseSnap ? JSON.parse(_baseSnap) : undefined, imported: importedNames, lastExcelProducts, tombstones });
+}
 /* 제품명 → 모델명 매핑 (제품 현황 조회 xlsx 에서 추출). 툴팁·복사에 사용 */
 try { window.__productModelMap = JSON.parse(localStorage.getItem('coupang_new_product_models') || '{}'); }
 catch(_) { window.__productModelMap = {}; }
@@ -976,6 +986,7 @@ function loadLocal() {
 async function loadRemote() {
   if (_isDirty) return; // 미저장 로컬 변경을 원격 값으로 덮어쓰지 않도록
   if (Date.now() < _suppressRemoteLoadUntil) return;
+  if (_isEditing()) return;
   try {
     const res = await fetch(API_URL, { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -983,11 +994,13 @@ async function loadRemote() {
     /* fetch 중에 사용자가 편집했다면 원격본으로 덮지 않음 (경쟁 조건 방지) */
     if (_isDirty) return;
     if (Date.now() < _suppressRemoteLoadUntil) return;
+    if (_isEditing()) return;
     const p = _parsePayload(remote);
     if (p.rows.length > 0) {
       const newSnap = JSON.stringify(p.rows);
       // 로컬과 동일하면 render 생략 → 체크 중 튕김 방지
       if (newSnap === _prevSnapshot) {
+        _baseSnap = newSnap;
         if (p.imported) Object.keys(p.imported).forEach(k => { importedNames[k] = true; });
         if (p.lastExcelProducts) lastExcelProducts = p.lastExcelProducts;
         if (p.tombstones) tombstones = p.tombstones;
@@ -995,6 +1008,7 @@ async function loadRemote() {
         return;
       }
       data = p.rows;
+      _baseSnap = newSnap;
       if (p.imported) {
         Object.keys(p.imported).forEach(k => { importedNames[k] = true; });
       }
@@ -1121,14 +1135,34 @@ document.addEventListener('keydown', e => {
 async function saveRemote() {
   const el = document.getElementById('saveStatus');
   _suppressRemoteLoadUntil = Date.now() + 5000;
+  const sentSnap = JSON.stringify(data);
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rows: data, imported: importedNames, lastExcelProducts, tombstones })
+      body: _savePayload()
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    _isDirty = false;
+    /* 서버는 다른 사람 변경과 병합한 전체 상태를 돌려준다 */
+    const merged = _parsePayload(await res.json().catch(() => null));
+    if (JSON.stringify(data) !== sentSnap || _isEditing() || !merged.rows.length) {
+      /* 전송 중 추가 편집이 있거나 입력 중이면 화면은 그대로 두고, 다음 저장 땐 보낸 사본 이후 편집만 반영 */
+      _baseSnap = sentSnap;
+      _isDirty = JSON.stringify(data) !== sentSnap;
+    } else {
+      const mergedSnap = JSON.stringify(merged.rows);
+      _baseSnap = mergedSnap;
+      if (merged.imported) importedNames = merged.imported;
+      if (merged.lastExcelProducts) lastExcelProducts = merged.lastExcelProducts;
+      if (merged.tombstones) tombstones = merged.tombstones;
+      if (mergedSnap !== sentSnap) {
+        data = merged.rows;
+        _prevSnapshot = mergedSnap;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ rows: data, imported: importedNames, lastExcelProducts, tombstones })); } catch(e) {}
+        render();
+      }
+      _isDirty = false;
+    }
     if (el) {
       el.textContent = '✓ 공유 저장됨 ' + new Date().toLocaleTimeString('ko-KR');
       setTimeout(() => { if (el.textContent.startsWith('✓')) el.textContent = ''; }, 2000);
@@ -2052,8 +2086,7 @@ setInterval(() => { if (_isDirty) saveRemote(); }, 60000);
 window.addEventListener('beforeunload', () => {
   if (!_isDirty) return;
   try {
-    const payload = JSON.stringify({ rows: data, imported: importedNames, lastExcelProducts, tombstones });
-    navigator.sendBeacon(API_URL, new Blob([payload], { type: 'application/json' }));
+    navigator.sendBeacon(API_URL, new Blob([_savePayload()], { type: 'application/json' }));
   } catch(_) {}
 });
 window.addEventListener('focus', loadRemote);
@@ -2183,6 +2216,8 @@ async function fetchProductStatus() {
     }
 
     const prevSet = new Set(lastExcelProducts);
+    /* 엑셀 목록이 그대로면 저장하지 않는다. 변경 없는 자동 저장이 다른 사람 입력을 덮어쓰던 원인 */
+    const excelChanged = JSON.stringify(lastExcelProducts) !== JSON.stringify(picked);
     let toAdd = picked.filter(name => !prevSet.has(name));
 
     /* tombstones(사용자가 삭제한 이름)에 있는 상품은 재유입 금지 */
@@ -2199,7 +2234,7 @@ async function fetchProductStatus() {
 
     if (toAdd.length === 0) {
       console.log('[new] 신규 없음 (엑셀: ' + picked.length + '건, 이전 대비 diff 0)');
-      save();
+      if (excelChanged) save();
       return;
     }
 
@@ -2225,7 +2260,7 @@ async function fetchProductStatus() {
         }
         if (toAdd.length === 0) {
           console.log('[new] 마진 중복 제외 후 추가할 신제품 없음');
-          save();
+          if (excelChanged) save();
           return;
         }
       } else {
