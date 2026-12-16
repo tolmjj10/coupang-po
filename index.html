@@ -400,27 +400,23 @@
     letter-spacing: -0.01em;
   }
   .changelog-change { font-size: 12.5px; line-height: 1.6; }
-  .changelog-change .c-row { display: flex; gap: 8px; align-items: baseline; }
-  .changelog-change .c-row + .c-row { margin-top: 3px; }
+  .changelog-change .c-row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: start; }
+  .changelog-change .c-row + .c-row { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
   .changelog-change .c-path {
-    font-size: 12px;
-    color: var(--text-muted);
-    font-weight: 600;
-    flex-shrink: 0;
-    letter-spacing: -0.01em;
+    color: var(--text); font-weight: 700; overflow-wrap: anywhere;
   }
-  .changelog-change .c-path::after { content: ':'; margin-left: 2px; color: var(--text-hint); font-weight: 400; }
-  .changelog-change .c-arrow { color: var(--text-hint); }
-  .changelog-change .c-before { color: var(--text-hint); text-decoration: line-through; }
-  .changelog-change .c-after  { color: var(--text); font-weight: 600; }
+  .changelog-change .c-values { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; }
+  .changelog-change .c-value { min-width: 0; overflow-wrap: anywhere; }
+  .changelog-change .c-value-label { color: var(--text-muted); font-size: 11px; margin-right: 5px; }
+  .changelog-change .c-before { color: var(--text-muted); }
+  .changelog-change .c-after { color: var(--text); font-weight: 600; }
   .changelog-change .c-op {
-    display: inline-block; font-size: 10px; font-weight: 700;
-    padding: 1px 6px; border-radius: 3px; margin-right: 4px;
-    letter-spacing: 0.03em;
+    font-size: 11px; font-weight: 700;
+    padding: 1px 6px; border-radius: 4px; white-space: nowrap;
   }
-  .changelog-change .c-op.add { background: var(--ok-soft); color: var(--ok); }
-  .changelog-change .c-op.del { background: var(--neg-soft); color: var(--neg); }
-  .changelog-change .c-op.chg { background: var(--warn-soft); color: var(--warn); }
+  .changelog-change .c-op.add { background: var(--ok-soft); color: #365d32; }
+  .changelog-change .c-op.del { background: var(--neg-soft); color: #853d3d; }
+  .changelog-change .c-op.chg { background: var(--warn-soft); color: #79501e; }
   .changelog-change .c-more {
     display: block; font-size: 11px; color: var(--text-hint);
     margin-top: 4px; font-style: italic;
@@ -431,7 +427,8 @@
   }
   .changelog-change-toggle {
     font-size: 11px; color: var(--accent-dark); font-weight: 600;
-    cursor: pointer; margin-top: 4px; display: inline-block;
+    cursor: pointer; margin-top: 6px; padding: 0; border: 0;
+    background: transparent; font-family: inherit;
   }
   .changelog-change-toggle:hover { text-decoration: underline; }
 
@@ -459,6 +456,15 @@
     .dash-grid { grid-template-columns: 1fr; }
     .sales-kpis { grid-template-columns: repeat(2, 1fr); }
     .chart-wrap { height: 180px; }
+
+    .changelog-view { padding: 12px; }
+    .changelog-head, .changelog-filter { padding-left: 12px; padding-right: 12px; }
+    .changelog-table, .changelog-table tbody { display: block; }
+    .changelog-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .changelog-table tr { display: grid; grid-template-columns: 1fr auto; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .changelog-table td { padding: 4px 0; border: 0; }
+    .changelog-table .c-time, .changelog-table .c-tab { width: auto; }
+    .changelog-table td:last-child { grid-column: 1 / -1; }
 
     iframe { height: calc(100vh - 50px); }
   }
@@ -1168,6 +1174,14 @@
     let entries = [];
     let activeTab = '__all__';
     let prevTarget = null;  // 변경 이력 진입 전 보고 있던 탭 (돌아갈 때 복원)
+    const PO_TAB = '발주 > 발주리스트';
+    const PO_INTERNAL_FIELDS = new Set(['savedAt', 'dataFingerprint', 'orderSha', 'invLabels']);
+    const IDENTIFIER_FIELDS = new Set(['sku', 'skuId', 'vendorItemId', 'viid', 'pid', 'productId', 'id']);
+    const historyTime = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul', hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    });
 
     // 영문 필드키 → 한글 라벨 (사람이 알아볼 수 있게)
     const FIELD_LABEL = {
@@ -1201,7 +1215,7 @@
       viid2sku: 'VIID→SKU', sku2cat: 'SKU→카테고리', camp2viid: '캠페인→VIID',
       // 루트 래퍼 (경로에서 숨김)
       rows: '', parsed: '', history: '이력', order: '순서',
-      invValues: '재고입력', downloadedPOs: '다운로드PO',
+      invValues: '입고수량', downloadedPOs: 'PO 완료 표시',
       tombstones: '삭제목록', dataFingerprint: '', orderSha: '',
       imported: '가져옴', lastExcelProducts: '최근엑셀',
       runs: '회차', skuMap: 'SKU매핑', skuNameMap: 'SKU이름', siteMap: '사이트',
@@ -1213,8 +1227,7 @@
     //     "[12846215].newPrice"  →  "12846215 › 새 판매가"
     function prettyPath(raw){
       if (!raw) return '(전체)';
-      // "a.b[c].d" → ["a", "b", "[c]", "d"] 형태로 분리
-      const tokens = raw.split(/(?=\.|\[)/g).map(s => s.replace(/^\./, ''));
+      const tokens = raw.match(/\[[^\]]*\]|[^.[\]]+/g) || [];
       const parts = [];
       for (const t of tokens) {
         if (!t) continue;
@@ -1222,7 +1235,7 @@
           const inner = t.slice(1, -1);
           parts.push(inner);
         } else {
-          if (t in FIELD_LABEL) {
+          if (Object.hasOwn(FIELD_LABEL, t)) {
             const l = FIELD_LABEL[t];
             if (l) parts.push(l);
           } else {
@@ -1233,51 +1246,68 @@
       return parts.length ? parts.join(' › ') : '(전체)';
     }
 
-    function fmtTs(iso){
-      const d = new Date(iso);
-      if (isNaN(d)) return iso;
-      const z = n => String(n).padStart(2,'0');
-      return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+    function fmtTs(value){
+      const raw = String(value ?? '');
+      const date = new Date(/^\d{13}$/.test(raw) ? Number(raw) : raw);
+      if (Number.isNaN(date.getTime())) return '시각 미기록';
+      const parts = Object.fromEntries(historyTime.formatToParts(date).map(p => [p.type, p.value]));
+      return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
     }
     function escapeHtml(s){
       return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
     // 숫자처럼 보이면 콤마 포맷 (27336 → 27,336)
-    function fmtVal(v){
-      if (v === null || v === undefined) return '';
+    function fmtVal(v, path){
+      if (v === null || v === undefined || v === '') return '비어 있음';
       const s = String(v);
-      if (/^-?\d{4,}(\.\d+)?$/.test(s)) {
+      const field = path.split('.').pop();
+      if (field === 'savedAt' || field === 'updated_at') return fmtTs(v);
+      if (s === '{…}') return '세부 항목 미기록';
+      if (!IDENTIFIER_FIELDS.has(field) && /^-?\d{4,}(\.\d+)?$/.test(s)) {
         return Number(s).toLocaleString('ko-KR');
       }
       return s;
     }
 
-    function renderChanges(changes, truncated, entryIdx){
+    function renderChanges(entry, entryIdx){
+      const { changes, truncated, tab } = entry;
       const PREVIEW = 3;
       const needCollapse = changes.length > PREVIEW;
       const shown = needCollapse ? changes.slice(0, PREVIEW) : changes;
-      const rows = shown.map(c => renderOne(c)).join('');
+      const rows = shown.map(c => renderOne(c, tab)).join('');
       let extra = '';
       if (needCollapse) {
-        extra = `<span class="changelog-change-toggle" data-expand="${entryIdx}">+ ${changes.length - PREVIEW}개 더 보기</span>`;
+        extra = `<button type="button" class="changelog-change-toggle" data-expand="${entryIdx}">${changes.length - PREVIEW}개 더 보기</button>`;
       }
       if (truncated) {
-        extra += `<span class="c-more">(변경 건수 초과 — 일부만 표시)</span>`;
+        extra += '<span class="c-more">한 번에 최대 50개 변경 항목까지 기록됩니다.</span>';
       }
       return rows + extra;
     }
-    function renderOne(c){
-      const op = c.op || 'chg';
-      const opLabel = op === 'add' ? '+' : op === 'del' ? '−' : '≠';
-      let value;
-      if (op === 'add') {
-        value = `<span class="c-after">${escapeHtml(fmtVal(c.after))}</span>`;
-      } else if (op === 'del') {
-        value = `<span class="c-before">${escapeHtml(fmtVal(c.before))}</span>`;
-      } else {
-        value = `<span class="c-before">${escapeHtml(fmtVal(c.before))}</span><span class="c-arrow"> → </span><span class="c-after">${escapeHtml(fmtVal(c.after))}</span>`;
+    function renderOne(c, tab){
+      const op = c.op === 'add' || c.op === 'del' ? c.op : 'chg';
+      const path = c.path || '';
+      const downloaded = tab === PO_TAB && path.startsWith('downloadedPOs.');
+      const quantity = tab === PO_TAB && path.startsWith('invValues.');
+      let label = prettyPath(path);
+      let format = value => fmtVal(value, path);
+      if (downloaded) {
+        label = `발주번호 ${path.slice('downloadedPOs.'.length)} · ${op === 'chg' ? 'PO 완료 시각' : 'PO 완료 표시'}`;
+        format = fmtTs;
+      } else if (quantity) {
+        const item = path.slice('invValues.'.length).replace(/ \(r_\d+\)$/, '');
+        const product = /^r_\d+$/.test(item) ? `행 ${item}` : /^\d+$/.test(item) ? `SKU ${item}` : item;
+        label = `${product} · 입고수량`;
+        format = value => value == null || value === '' ? '기본 수량' : `${fmtVal(value, path)}개`;
       }
-      return `<div class="c-row"><span class="c-op ${op}">${opLabel}</span><span class="c-path" title="${escapeHtml(c.path || '')}">${escapeHtml(prettyPath(c.path))}</span>${value}</div>`;
+
+      const opLabel = { add: '추가', del: '삭제', chg: '수정' }[op];
+      const before = op === 'add' && !quantity ? '' : `<span class="c-value c-before"><span class="c-value-label">변경 전</span>${escapeHtml(format(c.before))}</span>`;
+      const after = op === 'del' && !quantity ? '' : `<span class="c-value c-after"><span class="c-value-label">변경 후</span>${escapeHtml(format(c.after))}</span>`;
+      return `<div class="c-row">
+        <span class="c-op ${op}">${opLabel}</span>
+        <div><div class="c-path">${escapeHtml(label)}</div><div class="c-values">${before}${after}</div></div>
+      </div>`;
     }
 
     function render(){
@@ -1291,12 +1321,12 @@
         <tr>
           <td class="c-time">${fmtTs(e.ts)}</td>
           <td class="c-tab"><span class="tag">${escapeHtml(e.tab || '—')}</span></td>
-          <td><div class="changelog-change" data-entry="${i}">${renderChanges(e.changes || [], e.truncated, i)}</div></td>
+          <td><div class="changelog-change">${renderChanges(e, i)}</div></td>
         </tr>
       `).join('');
       body.innerHTML = `
-        <table class="changelog-table">
-          <thead><tr><th>일시</th><th>탭</th><th>변경 사항</th></tr></thead>
+        <table class="changelog-table" role="table">
+          <thead><tr><th>기록 일시 (한국시간)</th><th>탭</th><th>변경 사항</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       `;
@@ -1305,8 +1335,8 @@
           const idx = +t.dataset.expand;
           const e = list[idx];
           const container = t.closest('.changelog-change');
-          container.innerHTML = (e.changes || []).map(renderOne).join('')
-            + (e.truncated ? `<span class="c-more">(변경 건수 초과 — 일부만 표시)</span>` : '');
+          container.innerHTML = e.changes.map(c => renderOne(c, e.tab)).join('')
+            + (e.truncated ? '<span class="c-more">한 번에 최대 50개 변경 항목까지 기록됩니다.</span>' : '');
         });
       });
     }
@@ -1338,6 +1368,13 @@
         if (!res.ok) throw new Error(res.status);
         entries = await res.json();
         if (!Array.isArray(entries)) entries = [];
+        entries = entries.map(e => {
+          const changes = Array.isArray(e.changes) ? e.changes : [];
+          return {
+            ...e,
+            changes: e.tab === PO_TAB ? changes.filter(c => !PO_INTERNAL_FIELDS.has((c.path || '').split('.')[0])) : changes
+          };
+        }).filter(e => e.changes.length || e.truncated);
       } catch (err) {
         entries = [];
         body.innerHTML = `<div class="changelog-empty">불러오기 실패: ${escapeHtml(err.message || err)}</div>`;

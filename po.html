@@ -2053,12 +2053,12 @@ function voarToast(msg, color){
 window.__VOAR_DOWNLOADED_POS__=window.__VOAR_DOWNLOADED_POS__||{};
 async function saveSharedState(){
   try{
-    /* 변경이력에 상품명으로 노출되도록 r_<idx> → 상품명 매핑 동봉 */
+    /* 변경 이력에서 같은 상품의 발주를 구분할 수 있도록 발주번호를 함께 저장한다. */
     const invLabels={};
     if(Array.isArray(matchedRows)){
       matchedRows.forEach(function(r){
         const nm=(r.stockName||r.orderName||'').trim();
-        if(nm) invLabels['r_'+r.idx]=nm;
+        if(nm) invLabels['r_'+r.idx]=r.poNum ? `${nm} · 발주번호 ${r.poNum}` : nm;
       });
     }
     const res=await fetch('/api/state',{

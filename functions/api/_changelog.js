@@ -108,30 +108,30 @@ export function diffDeep(oldVal, newVal, maxEntries = MAX_CHANGES_PER_ENTRY) {
   return out;
 }
 
-/* 발주리스트의 invValues(r_<idx> 키)는 그대로 diff하면 "r_40" 같은 식별자만 노출된다.
- * state에 함께 저장된 invLabels(r_<idx> → 상품명)로 키를 상품명으로 치환하고
- * invLabels 자체의 변동은 이력에서 제외한다. (다른 탭 state에는 영향 없음)
- */
-function rewriteInvValues(state) {
-  if (!state || typeof state !== 'object') return state;
-  if (!state.invValues && !state.invLabels) return state;
-  const labels = state.invLabels || {};
-  const src = state.invValues || {};
+function normalizePoState(state, labels) {
+  const { invValues, downloadedPOs, invLabels, savedAt, dataFingerprint, orderSha, ...rest } = state || {};
   const relabeled = {};
-  for (const k of Object.keys(src)) {
-    const nm = labels[k];
-    const key = nm ? `${nm} (${k})` : k;
-    relabeled[key] = src[k];
+  for (const [key, value] of Object.entries(invValues || {})) {
+    const name = labels?.[key];
+    relabeled[name ? `${name} (${key})` : key] = value;
   }
-  const { invLabels, ...rest } = state;
-  return { ...rest, invValues: relabeled };
+  return { ...rest, invValues: relabeled, downloadedPOs: downloadedPOs || {} };
 }
 
 export async function logChange(env, tab, oldText, newText) {
   if (!env.STATE_KV) return;
   try {
-    const oldVal = rewriteInvValues(safeParse(oldText, null));
-    const newVal = rewriteInvValues(safeParse(newText, null));
+    let oldVal = safeParse(oldText, null);
+    let newVal = safeParse(newText, null);
+    if (tab === '발주 > 발주리스트') {
+      const oldLabels = oldVal?.invLabels;
+      const newLabels = newVal?.invLabels;
+      // 같은 발주 파일의 행에는 같은 라벨을 사용해 라벨만 바뀔 때 생기는 이력을 막는다.
+      const sameFile = oldVal?.orderSha === newVal?.orderSha || !oldVal?.orderSha || !newVal?.orderSha;
+      const labels = { ...oldLabels, ...newLabels };
+      oldVal = normalizePoState(oldVal, sameFile ? labels : oldLabels);
+      newVal = normalizePoState(newVal, sameFile ? labels : newLabels);
+    }
     const changes = diffDeep(oldVal, newVal, MAX_CHANGES_PER_ENTRY);
     if (changes.length === 0) return;
     const entry = {
