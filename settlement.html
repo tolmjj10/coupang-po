@@ -402,15 +402,19 @@
     background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--deduct);
     border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
   }
+  .growth-strip[hidden] { display: none; }
   .growth-strip .gs-title { font-size: 12px; font-weight: 700; color: var(--deduct); display: flex; flex-direction: column; gap: 1px; min-width: 150px; }
   .growth-strip .gs-title small { font-size: 10.5px; font-weight: 500; color: var(--text-hint); }
-  .growth-strip .gs-bar { display: flex; gap: 3px; width: 240px; }
-  .growth-strip .gs-seg {
-    flex: 1; height: 22px; border-radius: 5px; background: #f1ecf5; color: var(--text-hint);
-    font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  .growth-strip .gs-tiers { display: flex; gap: 4px; }
+  .growth-strip .gs-tier {
+    display: flex; flex-direction: column; gap: 1px; padding: 5px 9px; min-width: 104px;
+    border-radius: 7px; background: #f6f2f9; border: 1px solid #ece4f2; text-align: right;
   }
-  .growth-strip .gs-seg.on { background: #d9c8e6; color: #fff; }
-  .growth-strip .gs-seg.cur { background: var(--deduct); color: #fff; }
+  .growth-strip .gs-tier .r { font-size: 10.5px; font-weight: 700; color: var(--deduct); }
+  .growth-strip .gs-tier .v { font-size: 12.5px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .growth-strip .gs-tier.on { background: #ece2f4; border-color: #d9c8e6; }
+  .growth-strip .gs-tier.cur { background: var(--deduct); border-color: var(--deduct); }
+  .growth-strip .gs-tier.cur .r, .growth-strip .gs-tier.cur .v { color: #fff; }
   .growth-strip .gs-kpis { display: flex; gap: 22px; flex: 1; flex-wrap: wrap; }
   .growth-strip .gs-kpi { display: flex; flex-direction: column; gap: 2px; }
   .growth-strip .gs-kpi label { font-size: 10.5px; font-weight: 600; color: var(--text-hint); }
@@ -3313,14 +3317,15 @@ function renderGrowthView() {
       <div class="gv-total">예상 성장장려금 누적<strong>${fmtWon(sumExp)}</strong><span class="gv-n">매입 데이터 ${nData}개월</span></div>
     </div>
     <div class="gv-desc">
-      해당월 <b>매입액</b>(VAT 제외 · 적용 카테고리)이 구간 하한을 <b>초과</b>하면 그 구간 수취율 × 총 매입액을 <b>익월 상계</b>합니다. 구간 하한 = 전년 동월 매입액 × 1.01 · 1.05 · 1.10 · 1.15 · 1.20.<br>
-      매입액 = 파일 3 실입고 − 반출 중 가전디지털 SKU 합계 (2026년 실측이 계약 기준액과 ±0.9% 이내). 예상 금액은 참고용이며 상계처리·순수익에는 넣지 않습니다.
+      해당월 <b>매입액</b>(VAT 제외 · 적용 카테고리)이 구간 하한을 <b>초과</b>하면 그 구간 수취율 × 총 매입액을 <b>익월 상계</b>합니다.<br>
+      <b>기준 매입액</b> = 계약서 구간을 거꾸로 계산한 값(모든 구간이 기준 × 1.01 · 1.05 · 1.10 · 1.15 · 1.20) — 쿠팡이 잡은 2026년 같은 달 매입액입니다.
+      <b>매입액</b> = 파일 3 실입고 − 반출 중 가전디지털 SKU 합계 (2026년 실측이 기준 매입액과 ±0.9% 이내). <b>다음 구간까지</b> = 한 단계 위 구간에 들어가려면 더 필요한 매입액.
     </div>
     <div class="gv-scroll"><table class="growth">
       <thead><tr>
-        <th class="left">월</th><th>기준<small>전년 동월</small></th>
+        <th class="left">월</th><th>기준 매입액<small>계약 역산 · 1구간 ÷ 1.01</small></th>
         ${rates.map((r, k) => `<th class="tier">${k + 1}구간 · ${r}%<small>초과 (+${ups[k]}%)</small></th>`).join('')}
-        <th>매입액<small>가전디지털 · 반출 차감</small></th><th>달성 구간</th><th>예상 성장장려금</th><th>다음 구간까지</th>
+        <th>매입액<small>가전디지털 · 반출 차감</small></th><th>달성 구간</th><th>예상 성장장려금<small>익월 상계</small></th><th>다음 구간까지<small>남은 매입액</small></th>
       </tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table></div>`;
@@ -3344,7 +3349,7 @@ function renderGrowthStrip() {
       const t = growthTierOf(m, growthPurchaseOf(m));
       if (t) { sum += t.expected; n++; }
     }
-    box.innerHTML = `<div class="gs-title">성장장려금 구간<small>${activeYear} 누적 · 참고용</small></div>
+    box.innerHTML = `<div class="gs-title">성장장려금 구간<small>${activeYear} 누적</small></div>
       <div class="gs-kpis">
         <div class="gs-kpi"><label>예상 성장장려금 누적</label><b class="exp">${fmtWon(sum)}</b></div>
         <div class="gs-kpi"><label>매입 데이터</label><b>${n}개월</b></div>
@@ -3355,18 +3360,19 @@ function renderGrowthStrip() {
     const t = growthTierOf(ym, amt);
     const mNum = Number(ym.slice(5));
     const nextMonth = mNum === 12 ? 1 : mNum + 1;
+    // 구간별 하한 금액을 바로 표시 (매입액이 이 금액을 '초과'하면 해당 구간)
     const segs = lows.map((b, k) => {
       const cls = (t && t.idx >= k + 1 ? ' on' : '') + (t && t.idx === k + 1 ? ' cur' : '');
-      return `<div class="gs-seg${cls}" title="${k + 1}구간 ${rates[k]}% · ${fmtWon(b)}원 초과"><span>${rates[k]}%</span></div>`;
+      return `<div class="gs-tier${cls}"><span class="r">${k + 1}구간 · ${rates[k]}%</span><span class="v">${fmtWon(b)}</span></div>`;
     }).join('');
     const kpis = t
       ? `<div class="gs-kpi"><label>매입액 <small>가전디지털 · 반출 차감</small></label><b>${fmtWon(amt)}</b></div>
          <div class="gs-kpi"><label>달성 구간</label><b class="exp">${t.idx ? `${t.idx}구간 · ${t.rate}%` : '1구간 미달'}${t.edge ? ' ' + growthEdgeBadge : ''}</b></div>
          <div class="gs-kpi"><label>예상 성장장려금 <small>${nextMonth}월 상계 예정</small></label><b class="exp">${fmtWon(t.expected)}</b></div>
-         <div class="gs-kpi"><label>다음 구간까지</label><b>${t.next != null ? fmtWon(t.gap) : '최고 구간'}</b></div>`
+         <div class="gs-kpi"><label>다음 구간까지 남은 매입액</label><b>${t.next != null ? fmtWon(t.gap) : '최고 구간'}</b></div>`
       : `<div class="gs-kpi wide"><label>매입액 없음</label><b class="muted">파일 3(실입고)을 올리면 매입액·달성 구간이 자동 계산됩니다 · ${fmtWon(lows[0])}원 초과부터 1%</b></div>`;
-    box.innerHTML = `<div class="gs-title">성장장려금 구간<small>${ym} · 참고용 (상계·순수익 미반영)</small></div>
-      <div class="gs-bar">${segs}</div>
+    box.innerHTML = `<div class="gs-title">성장장려금 구간<small>${ym} · 매입액이 금액 초과 시</small></div>
+      <div class="gs-tiers">${segs}</div>
       <div class="gs-kpis">${kpis}</div>${more}`;
   }
   box.querySelector('.gs-more').addEventListener('click', () => switchMonth('GROWTH'));
