@@ -125,7 +125,7 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .toggle-all-btn { padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
 
-/* ── 입고액 패널: 총/가전디지털 -VAT 기준 입고 누계·오늘 입고 · 2027~ 성장장려금 구간 진행 · 날짜별(접힘 기본) ── */
+/* ── 입고액 패널: 모든 카테고리/가전디지털 기준 입고 누계(-VAT)·오늘 입고(-VAT) · 2027~ 성장장려금 구간 진행 · 날짜별(접힘 기본) ── */
 #results > .inb-panel { flex-shrink: 0; }
 .inb-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
 .inb-panel[hidden] { display: none; }
@@ -2535,7 +2535,7 @@ async function saveResult(mode){
 })();
 </script>
 <script id="__VOAR_INBOUND_PANEL__">
-/* ═══════════ 입고액 패널 — 모든 금액 -VAT 기준(VAT 제외), 총(전 카테고리) / 가전디지털(CE, settlement/ce_skus.json) 두 줄 ═══════════
+/* ═══════════ 입고액 패널 — 모든 금액 -VAT(VAT 제외), 모든 카테고리 기준 / 가전디지털 기준(CE, settlement/ce_skus.json) 두 줄 ═══════════
    계약서 부록 A 2.나.3: 성장장려금 총 매입액 = 해당월 전체 매입액(VAT 제외), 반품은 진행된 월에 반영. 적용 Cat = 가전디지털.
    입고 누계 = data/sales-sku/<YYYY-MM>.json 의 쿠팡 일별 입고수량(oa_ops.crawl_coupang_daily, 매일 09:40 D-1 갱신)
               × 단가(VAT 포함: 마진테이블 매입가 → 발주 CSV 매입가 → settlement/unit_prices.json) ÷ 1.1.
@@ -2642,11 +2642,11 @@ function inbRender(){
     +`<span class="ym">${yy}년 ${parseInt(mm,10)}월</span>`
     +`<button type="button" onclick="inbSetMonth(INB.months[${idx+1}])" ${idx>=0&&idx<INB.months.length-1?'':'disabled'} aria-label="다음 달">▶</button></div>`;
   h+='<div class="inb-grid">';
-  h+=`<span></span><span class="h"${missTip}><b>입고 누계</b> · ${asOf}</span>`
-    +(hasToday?`<span class="h"><b>${tLbl}</b> · 발주 ${tdy.po}건</span>`:'<span></span>');
-  h+=`<span class="l">총 -VAT 기준</span><span class="v">${inbNum(aAll)}원</span>`
+  h+=`<span></span><span class="h"${missTip}><b>입고 누계(-VAT)</b> · ${asOf}</span>`
+    +(hasToday?`<span class="h"><b>${tLbl}(-VAT)</b> · 발주 ${tdy.po}건</span>`:'<span></span>');
+  h+=`<span class="l">모든 카테고리 기준</span><span class="v">${inbNum(aAll)}원</span>`
     +(hasToday?`<span class="v" title="VAT 포함 ${inbNum(tdy.allVat)}원 (발주번호 금액 합계)">${inbNum(tdy.all)}원</span>`:'<span></span>');
-  h+=`<span class="l ce">가전디지털 -VAT 기준</span><span class="v ce">${inbNum(aCe)}원</span>`
+  h+=`<span class="l ce">가전디지털 기준</span><span class="v ce">${inbNum(aCe)}원</span>`
     +(hasToday?`<span class="v ce">${inbNum(tdy.ce)}원</span>`:'<span></span>');
   h+='</div>';
   h+=`<span class="spacer"></span><button type="button" class="inb-toggle" onclick="inbToggleDays()">날짜별 ${INB.open?'접기 ▲':'보기 ▼'}</button>`;
@@ -2658,17 +2658,17 @@ function inbRender(){
   if(Array.isArray(lows) && lows.length){
     const rates=INB.tiers.rates||[1,1.5,2,2.5,3];
     let hit=-1; lows.forEach(function(lo,i){ if(aCe>lo) hit=i; });
-    const now=hit>=0 ? `<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>` : '<b>1구간 미달</b>';
+    const now=hit>=0 ? `<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>` : '<b>1구간 미만</b>';
     h+='<div class="inb-tiers">';
-    h+=`<div class="inb-tiers-head"><span class="t">성장장려금 구간</span><span>가전디지털 -VAT 기준 입고 누계 <b>${inbNum(aCe)}원</b></span><span>${now}</span></div>`;
-    h+='<div class="inb-tier-row" title="구간 금액을 초과하면 달성. 정산 탭은 반출을 빼서 계산합니다.">';
+    h+=`<div class="inb-tiers-head"><span class="t">성장장려금 구간</span><span>가전디지털 기준 입고 누계(-VAT) <b>${inbNum(aCe)}원</b></span><span>${now}</span></div>`;
+    h+='<div class="inb-tier-row" title="입고 누계가 구간 금액을 넘으면 그 구간. 정산 탭은 반출을 빼서 계산합니다.">';
     lows.forEach(function(lo,i){
       const prev=i>0 ? lows[i-1] : 0;
       const done=aCe>lo;
       const pct=done ? 100 : Math.max(0, Math.min(100, (aCe-prev)/(lo-prev)*100));
-      const st=done ? '달성' : `${inbNum(lo-aCe)}원 남음`;
+      const st=done ? '' : `${inbNum(lo-aCe)}원 남음`;
       h+=`<div class="inb-tier${done?' on':''}${i===hit?' cur':''}"><span class="r">${i+1}구간 · ${rates[i]}%</span>`
-        +`<span class="a">${inbNum(lo)}원</span><span class="st">${st}</span><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span></div>`;
+        +`<span class="a">${inbNum(lo)}원</span><span class="st">${st||'&nbsp;'}</span><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span></div>`;
     });
     h+='</div></div>';
   }
@@ -2679,8 +2679,8 @@ function inbRender(){
       h+='<div class="inb-days">';
       keys.forEach(function(d){
         const a=act.days[d];
-        h+=`<div class="inb-day" title="${d} 입고 ${a.qty.toLocaleString()}개 · -VAT 기준"><div class="d"><b>${inbMD(d)}</b> ${inbWd(d)}</div>`
-          +`<div class="a"><span>총</span>${inbNum(a.all)}</div><div class="a ce"><span>가전</span>${inbNum(a.ce)}</div></div>`;
+        h+=`<div class="inb-day" title="${d} 입고 ${a.qty.toLocaleString()}개 · -VAT"><div class="d"><b>${inbMD(d)}</b> ${inbWd(d)}</div>`
+          +`<div class="a"><span>전체</span>${inbNum(a.all)}</div><div class="a ce"><span>가전</span>${inbNum(a.ce)}</div></div>`;
       });
       h+='</div>';
     } else {
