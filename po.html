@@ -1326,14 +1326,11 @@ function runMatch(){
     /* 운송 중: 재고와 동일한 코드로 조회 (stockProcode 우선) */
     const transitQty=stockLookupCode?( transitMap[norm(stockLookupCode)]||0 ):0;
 
-    /* 마진테이블에 등록된 SKU 는 미매칭이 아님 — 이름/상태를 마진테이블 기준으로 보정. */
+    /* 마진테이블에 등록된 SKU 는 미매칭이 아님 — 이름을 마진테이블 기준으로 보정.
+       재고를 못 찾으면 상태는 'unknown'(미매칭) 그대로 둔다 ('재고 충분'으로 추정하지 않음). */
     const _mgKey=String(orderSku||'').trim().toLowerCase();
     const mgEntry=marginProductMap[_mgKey]||null;
     const marginMatched=!masterEntry && !!mgEntry;
-    if(marginMatched && status==='unknown'){
-      // 실물 재고 정보는 없지만 마진테이블에 있으니 '재고 충분' 으로 낙관 처리
-      status='sufficient';
-    }
 
     return {
       idx:i+1, poNum, orderDate,
