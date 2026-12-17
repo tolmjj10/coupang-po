@@ -312,6 +312,7 @@
   .erp-pop td.name{white-space:normal;color:var(--text);}
   .erp-pop td.name small{display:block;color:var(--hint);font-size:11px;}
   .erp-pop tr.go{cursor:pointer;}
+  .erp-pop table+table{margin-top:10px;}
   .erp-pop tr.go:hover td{background:var(--accent-softer);}
   .erp-pop footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--hairline);}
 </style>
@@ -2013,30 +2014,46 @@ async function showErpSyncPopup(){
     const res=await fetch('/api/margin-sync',{cache:'no-store'});
     if(!res.ok) return;
     const log=await res.json();
-    const changes=(Array.isArray(log)?log:[]).filter(e=>e && e.date===today).reverse()
-      .flatMap(e=>Array.isArray(e.changes)?e.changes:[]);
-    if(!changes.length) return;
+    const todays=(Array.isArray(log)?log:[]).filter(e=>e && e.date===today).reverse();
+    const changes=todays.flatMap(e=>Array.isArray(e.changes)?e.changes:[]);
+    const fills=todays.flatMap(e=>Array.isArray(e.priceFills)?e.priceFills:[]);
+    if(!changes.length && !fills.length) return;
     // 같은 날 여러 번 돌았으면 상품별 마지막 값만
     const byKey=new Map();
     changes.forEach(c=>{ const k=(c.sku||'')+'|'+(c.name||''); const prev=byKey.get(k); byKey.set(k, prev? {...c, before:prev.before} : c); });
     const list=[...byKey.values()];
+    const fillMap=new Map();
+    fills.forEach(c=>fillMap.set((c.sku||'')+'|'+(c.name||''), c));
+    const fillList=[...fillMap.values()];
     const md=fmtShortDate(today);
-    const back=document.createElement('div');
-    back.className='erp-pop-back';
-    back.innerHTML=`<div class="erp-pop" role="dialog" aria-modal="true" aria-labelledby="erpPopTitle">
-      <header>
-        <h3 id="erpPopTitle">오늘(${md}) ERP 원가가 바뀐 상품 ${list.length}개</h3>
-        <p>ERP 제품 현황 조회의 원가를 원가(NEW)에 넣었습니다. 바뀌기 전 값은 원가 칸으로 옮겼습니다. 행을 누르면 그 상품으로 이동합니다.</p>
-      </header>
-      <div class="list"><table>
+    const goQ=c=>esc(c.sku&&/^\d+$/.test(String(c.sku))?c.sku:(c.name||''));
+    const title=list.length&&fillList.length
+      ? `오늘(${md}) ERP 원가 변경 ${list.length}개 · 소비자가 채움 ${fillList.length}개`
+      : (list.length ? `오늘(${md}) ERP 원가가 바뀐 상품 ${list.length}개` : `오늘(${md}) 빈 소비자가를 ERP 판매가로 채운 상품 ${fillList.length}개`);
+    const desc=[list.length?'ERP 제품 현황 조회의 원가를 원가(NEW)에 넣었습니다. 바뀌기 전 값은 원가 칸으로 옮겼습니다.':'',
+                fillList.length?'소비자가가 비어 있던 상품은 ERP 판매가로 채웠습니다 (값이 있던 상품은 그대로).':'',
+                '행을 누르면 그 상품으로 이동합니다.'].filter(Boolean).join(' ');
+    const costTable=!list.length?'':`<table>
         <thead><tr><th>상품명</th><th>이전 원가(NEW)</th><th>ERP 원가</th><th>증감</th></tr></thead>
         <tbody>${list.map(c=>{
           const b=Number(c.before), a=Number(c.after);
           const d=(isFinite(a)&&isFinite(b))? a-b : null;
           const dh=d==null?'':(d>0?`<span class="up">▲ ${fmtInt(d)}</span>`:(d<0?`<span class="down">▼ ${fmtInt(-d)}</span>`:'<span class="zero">0</span>'));
-          return `<tr class="go" data-q="${esc(c.sku&&/^\d+$/.test(String(c.sku))?c.sku:(c.name||''))}"><td class="name">${esc(c.name||'')}<small>${esc(c.sku||'')}</small></td><td>${c.before==null?'':fmtInt(b)}</td><td><b>${fmtInt(a)}</b></td><td>${dh}</td></tr>`;
+          return `<tr class="go" data-q="${goQ(c)}"><td class="name">${esc(c.name||'')}<small>${esc(c.sku||'')}</small></td><td>${c.before==null?'':fmtInt(b)}</td><td><b>${fmtInt(a)}</b></td><td>${dh}</td></tr>`;
         }).join('')}</tbody>
-      </table></div>
+      </table>`;
+    const fillTable=!fillList.length?'':`<table>
+        <thead><tr><th>상품명 (소비자가 빈칸 → ERP 판매가)</th><th>소비자가</th></tr></thead>
+        <tbody>${fillList.map(c=>`<tr class="go" data-q="${goQ(c)}"><td class="name">${esc(c.name||'')}<small>${esc(c.sku||'')}</small></td><td><b>${fmtInt(Number(c.after))}</b></td></tr>`).join('')}</tbody>
+      </table>`;
+    const back=document.createElement('div');
+    back.className='erp-pop-back';
+    back.innerHTML=`<div class="erp-pop" role="dialog" aria-modal="true" aria-labelledby="erpPopTitle">
+      <header>
+        <h3 id="erpPopTitle">${title}</h3>
+        <p>${desc}</p>
+      </header>
+      <div class="list">${fillTable}${costTable}</div>
       <footer>
         <button class="btn ghost" data-act="hide">오늘 다시 보지 않기</button>
         <button class="btn primary" data-act="close">확인</button>

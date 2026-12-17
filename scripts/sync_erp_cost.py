@@ -11,6 +11,8 @@
 - 같은 제품의 ERP 상품코드 → 프로코드(procode), 모델명 → model 도 채운다 (2026-12-17~).
   발주리스트(SKU→프로코드)와 마진테이블 팝오버가 이 값을 쓴다 → GitHub 마진테이블.xlsx 불필요.
   ERP에 없는 상품(묶음상품 등)은 기존 값/직접 입력값을 그대로 둔다.
+- 소비자가(price)가 비어 있는 행(주로 신제품)은 ERP 판매가로 채운다 (2026-12-17~). priceSrc = 'erp'.
+  이미 값이 있으면 ERP 판매가와 달라도 건드리지 않는다. 채운 목록도 /api/margin-sync 에 남겨 팝업에 보인다.
 - 저장 전 마진테이블 전체를 daily-sales/margin_backup/ 에 백업한다.
 """
 import collections
@@ -65,8 +67,9 @@ def read_erp(path):
     ni, ci = header.index('제품명'), header.index('원가')
     pi = header.index('상품코드') if '상품코드' in header else None
     mi = header.index('모델명') if '모델명' in header else None
+    si = header.index('판매가') if '판매가' in header else None
     txt = lambda r, i: str(r[i]).strip() if i is not None and r[i] not in (None, '') else ''
-    erp = collections.defaultdict(lambda: {'cost': set(), 'code': set(), 'model': set()})
+    erp = collections.defaultdict(lambda: {'cost': set(), 'code': set(), 'model': set(), 'price': set()})
     n = 0
     for r in rows:
         if not r or r[ni] in (None, ''):
@@ -77,18 +80,25 @@ def read_erp(path):
         e['cost'].add(round(c) if c is not None else None)
         e['code'].add(txt(r, pi))
         e['model'].add(txt(r, mi))
+        sp = num(r[si]) if si is not None else None
+        e['price'].add(round(sp) if sp is not None and sp > 0 else None)
     if n < MIN_ERP_ROWS:
         raise SystemExit(f'ERP 엑셀 행이 {n}개뿐 — 제품유형이 전체가 아닌 파일로 보여 중단')
     return erp, n
 
 
 def plan(state, erp, today):
-    """바뀔 행을 state 에 직접 반영하고 (원가 변경 목록, 비교 수, 프로코드/모델명 변경 수)를 돌려준다."""
-    changes, compared, code_changes = [], 0, 0
+    """바뀔 행을 state 에 직접 반영하고 (원가 변경 목록, 비교 수, 프로코드/모델명 변경 수, 소비자가 채운 목록)을 돌려준다."""
+    changes, compared, code_changes, price_fills = [], 0, 0, []
     for row in state.get('rows', []):
         e = erp.get(key(row.get('name')))
         if not e:
             continue
+        # 소비자가 빈칸만 ERP 판매가로 (같은 제품명에 판매가가 하나뿐일 때)
+        if num(row.get('price')) in (None, 0) and len(e['price']) == 1 and next(iter(e['price'])):
+            row['price'] = next(iter(e['price']))
+            row['priceSrc'] = 'erp'
+            price_fills.append({'sku': str(row.get('sku') or ''), 'name': row.get('name') or '', 'after': row['price']})
         for fld, src in (('procode', 'code'), ('model', 'model')):
             vals = e[src]
             if len(vals) == 1 and next(iter(vals)) and str(row.get(fld) or '').strip() != next(iter(vals)):
@@ -115,7 +125,7 @@ def plan(state, erp, today):
         row['originNSrc'] = 'erp'
         changes.append({'sku': str(row.get('sku') or ''), 'name': row.get('name') or '',
                         'before': round(before) if before is not None else None, 'after': ec})
-    return changes, compared, code_changes
+    return changes, compared, code_changes, price_fills
 
 
 def main():
@@ -133,14 +143,17 @@ def main():
         state = json.loads(raw)
         if not isinstance(state, dict) or not isinstance(state.get('rows'), list) or len(state['rows']) < 100:
             raise SystemExit('마진테이블을 읽지 못함 — 중단')
-        changes, compared, code_changes = plan(state, erp, today)
-        print(f'마진테이블 {len(state["rows"])}행 중 ERP와 비교 {compared}개, 원가 다름 {len(changes)}개, 프로코드·모델명 채움/변경 {code_changes}칸')
-        if not changes and not code_changes:
+        changes, compared, code_changes, price_fills = plan(state, erp, today)
+        print(f'마진테이블 {len(state["rows"])}행 중 ERP와 비교 {compared}개, 원가 다름 {len(changes)}개, '
+              f'프로코드·모델명 채움/변경 {code_changes}칸, 빈 소비자가 채움 {len(price_fills)}개')
+        if not changes and not code_changes and not price_fills:
             return 0
         if len(changes) > compared * MAX_CHANGE_RATIO:
             raise SystemExit(f'비교 {compared}개 중 {len(changes)}개가 바뀜 — 비정상으로 보고 저장 안 함')
         for c in changes:
             print(f"  {c['sku']:>10} {c['name']}: {c['before']} → {c['after']}")
+        for c in price_fills:
+            print(f"  {c['sku']:>10} {c['name']}: 소비자가 빈칸 → {c['after']}")
         if dry:
             print('(dry-run: 저장 안 함)')
             return 0
@@ -157,10 +170,13 @@ def main():
         after = {(str(r.get('sku') or ''), r.get('name') or ''): r
                  for r in json.loads(http('GET', '/api/margin-state')).get('rows', [])}
         ok = sum(1 for c in changes if num((after.get((c['sku'], c['name'])) or {}).get('originN')) == c['after'])
-        print(f'저장 완료: 원가 {ok}/{len(changes)}개 반영 확인, 프로코드·모델명 {code_changes}칸 (백업 margin_state_{stamp}.json)')
-        if changes:
-            http('POST', '/api/margin-sync', {'date': today, 'file': xlsx.name, 'compared': compared, 'changes': changes})
-        return 0 if ok == len(changes) else 1
+        okp = sum(1 for c in price_fills if num((after.get((c['sku'], c['name'])) or {}).get('price')) == c['after'])
+        print(f'저장 완료: 원가 {ok}/{len(changes)}개, 소비자가 {okp}/{len(price_fills)}개 반영 확인, '
+              f'프로코드·모델명 {code_changes}칸 (백업 margin_state_{stamp}.json)')
+        if changes or price_fills:
+            http('POST', '/api/margin-sync', {'date': today, 'file': xlsx.name, 'compared': compared,
+                                               'changes': changes, 'priceFills': price_fills})
+        return 0 if ok == len(changes) and okp == len(price_fills) else 1
     raise SystemExit('마진테이블이 계속 바뀌어 저장 못 함 — 다음 실행에서 다시 시도')
 
 
