@@ -1119,7 +1119,7 @@ async function fetchServerState(){
   if(!res.ok) throw new Error('HTTP '+res.status);
   const d=await res.json();
   const sr=Array.isArray(d)?d:(Array.isArray(d?.rows)?d.rows:null);
-  return {rows:sr, tombstones:Array.isArray(d?.tombstones)?d.tombstones.filter(Boolean):null};
+  return {rows:sr, tombstones:Array.isArray(d?.tombstones)?d.tombstones.filter(Boolean):null, rev:(d&&!Array.isArray(d))?(d.rev??null):null};
 }
 /* 저장할 게 없을 때 다른 사람이 바꾼 값을 화면에 반영 (창으로 돌아올 때·5분마다) */
 async function refreshFromServer(){
@@ -1142,26 +1142,34 @@ async function save(){
   if(saving) return;
   saving=true; updateSaveInfo();
   try{
-    let merged=null;
-    try{
-      const sv=await fetchServerState();
-      if(sv.rows && sv.rows.length){
-        merged=mergeWithServer(sv.rows);
-        rows=merged.rows;
-        (sv.tombstones||[]).forEach(t=>{ if(!tombstones.some(x=>x.toLowerCase()===String(t).toLowerCase())) tombstones.push(t); });
-      }
-    }catch(e){ console.warn('[margin] 저장 전 병합 실패, 그대로 저장:', e.message); }
-    const rowsPayload=rows.map(r=>{
-      const {_id,_new,...rest}=r;
-      return rest;
-    });
-    const payload={rows:rowsPayload, colWidths:getColWidths(), tombstones, client:'margin-v2'};
-    const res=await fetch('/api/margin-state',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    });
-    if(!res.ok) throw new Error('HTTP '+res.status);
+    // 서버는 병합 기준 버전(baseRev)이 지금 버전과 같아야 받는다(margin-v3). 그사이 누가 저장하면 409 → 다시 읽고 병합해서 재시도
+    let changedByOthers=false, rowsPayload=null, res=null;
+    for(let attempt=0; attempt<3; attempt++){
+      let baseRev=null;
+      try{
+        const sv=await fetchServerState();
+        baseRev=sv.rev;
+        if(sv.rows && sv.rows.length){
+          const merged=mergeWithServer(sv.rows);
+          rows=merged.rows;
+          if(merged.adopted||merged.added||merged.dropped) changedByOthers=true;
+          setMergeBase(sv.rows);  // 이제 이 서버 값까지 반영됨 → 재시도 때 이 값을 기준으로 다시 병합
+          (sv.tombstones||[]).forEach(t=>{ if(!tombstones.some(x=>x.toLowerCase()===String(t).toLowerCase())) tombstones.push(t); });
+        }
+      }catch(e){ console.warn('[margin] 저장 전 서버 읽기 실패:', e.message); }
+      rowsPayload=rows.map(r=>{
+        const {_id,_new,...rest}=r;
+        return rest;
+      });
+      const payload={rows:rowsPayload, colWidths:getColWidths(), tombstones, client:'margin-v3', baseRev};
+      res=await fetch('/api/margin-state',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)
+      });
+      if(res.status!==409) break;
+    }
+    if(!res.ok) throw new Error(res.status===409?'다른 곳에서 계속 저장 중 — 잠시 후 다시 저장':'HTTP '+res.status);
     setMergeBase(rowsPayload);
     dirty=false;
     lastSavedAt=Date.now();
@@ -1169,7 +1177,7 @@ async function save(){
     rows.forEach(r=>delete r._new);
     // 편집 중이면 render() 생략 — 포커스/캐럿 끊김 방지
     if(!isEditingActive()) render();
-    showToast(merged && (merged.adopted||merged.added||merged.dropped) ? '저장 완료 · 다른 곳에서 바뀐 값도 반영' : '저장 완료');
+    showToast(changedByOthers ? '저장 완료 · 다른 곳에서 바뀐 값도 반영' : '저장 완료');
   } catch(e){
     console.error(e);
     const el=document.getElementById('saveInfo');

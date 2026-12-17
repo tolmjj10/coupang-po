@@ -20,6 +20,7 @@ import datetime
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -166,7 +167,14 @@ def main():
         (BACKUP_DIR / f'margin_state_{stamp}.json').write_text(raw, encoding='utf-8')
         payload = dict(state)
         payload['client'] = 'erp-sync'
-        http('POST', '/api/margin-state', payload)
+        payload['baseRev'] = state.get('rev')  # 서버는 읽은 버전 그대로일 때만 저장 (그사이 저장되면 409)
+        try:
+            http('POST', '/api/margin-state', payload)
+        except urllib.error.HTTPError as e:
+            if e.code == 409:
+                print('그사이 마진테이블이 저장됨(409) → 다시 비교')
+                continue
+            raise
         after = {(str(r.get('sku') or ''), r.get('name') or ''): r
                  for r in json.loads(http('GET', '/api/margin-state')).get('rows', [])}
         ok = sum(1 for c in changes if num((after.get((c['sku'], c['name'])) or {}).get('originN')) == c['after'])
