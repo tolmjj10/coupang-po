@@ -4,6 +4,11 @@
  *
  * 마진테이블(margin.html) 공유 상태 저장소.
  * 기존 STATE_KV binding 재사용, 키만 분리.
+ *
+ * 원가 변경 날짜(originNDate / originDate, 'YYYY-MM-DD'):
+ *  - 새 margin.html(client:'margin-v2')은 편집할 때 직접 날짜를 적고 원가(NEW)→원가로 넘긴다.
+ *  - 값이 그대로인데 날짜가 빠진 행(날짜 기능 전에 연 탭, xlsx 초기화 등)은 이전 날짜를 이어 붙인다.
+ *  - 날짜 기능 전에 연 탭이 원가(NEW)를 고치면 서버가 대신 날짜를 적고 이전 값을 원가로 넘긴다.
  */
 import { logChange } from './_changelog.js';
 
@@ -23,18 +28,74 @@ export async function onRequestGet({ env }) {
   });
 }
 
+function todayKST() {
+  return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+}
+function rowKey(r) {
+  const sku = String(r?.sku ?? '').trim();
+  if (/^\d+$/.test(sku)) return 's:' + sku;
+  const name = String(r?.name ?? '').trim().toLowerCase();
+  return name ? 'n:' + name : null;
+}
+function sameNum(a, b) {
+  const na = a == null || a === '' ? null : Number(a);
+  const nb = b == null || b === '' ? null : Number(b);
+  return na === nb;
+}
+
+/* 이전 저장본(prevData)과 비교해 원가 날짜를 보존·기록한다. data.rows 를 직접 고친다. */
+export function stampOriginDates(prevData, data, today = todayKST()) {
+  const rows = Array.isArray(data) ? data : data?.rows;
+  const prevRows = Array.isArray(prevData) ? prevData : prevData?.rows;
+  if (!Array.isArray(rows) || !Array.isArray(prevRows)) return;
+  const fromNewClient = !Array.isArray(data) && data?.client === 'margin-v2';
+  const prevMap = new Map(), dup = new Set();
+  for (const p of prevRows) {
+    const k = rowKey(p);
+    if (!k) continue;
+    if (prevMap.has(k)) dup.add(k); else prevMap.set(k, p);
+  }
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const k = rowKey(r);
+    if (!k || dup.has(k)) continue;
+    const p = prevMap.get(k);
+    if (!p) continue;
+    if (sameNum(r.originN, p.originN)) {
+      if (r.originNDate == null && p.originNDate) r.originNDate = p.originNDate;
+    } else if (!fromNewClient) {
+      if (r.originN == null || r.originN === '') {
+        delete r.originNDate;
+      } else {
+        if (p.originNDate !== today && p.originN != null && p.originN !== '' && sameNum(r.origin, p.origin)) {
+          r.origin = p.originN;
+          if (p.originNDate) r.originDate = p.originNDate; else delete r.originDate;
+        }
+        r.originNDate = today;
+      }
+    }
+    if (sameNum(r.origin, p.origin) && r.originDate == null && p.originDate) r.originDate = p.originDate;
+  }
+}
+
 export async function onRequestPost({ request, env, waitUntil }) {
   if (!env.STATE_KV) {
     return new Response('STATE_KV binding missing', { status: 500 });
   }
-  const text = await request.text();
+  let text = await request.text();
   if (text.length > MAX_BYTES) {
     return new Response('Payload too large', { status: 413 });
   }
-  try { JSON.parse(text); } catch (e) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) {
     return new Response('Invalid JSON', { status: 400 });
   }
   const prev = await env.STATE_KV.get(KEY);
+  try {
+    if (prev) stampOriginDates(JSON.parse(prev), data);
+    if (data && !Array.isArray(data)) delete data.client;
+    text = JSON.stringify(data);
+  } catch (_) { /* 날짜 보정 실패해도 저장은 그대로 */ }
   await env.STATE_KV.put(KEY, text);
   waitUntil(logChange(env, '상품 > 마진테이블', prev, text));
   return new Response('ok');

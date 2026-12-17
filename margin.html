@@ -292,6 +292,11 @@
   input.pc-date::-webkit-inner-spin-button,
   input.pc-date::-webkit-clear-button{display:none;-webkit-appearance:none;}
   input.pc-date{cursor:pointer;}
+  /* 원가 · 원가(NEW) 변경 날짜 말풍선 (셀에 커서를 두면 표시) */
+  .date-tip{position:fixed;z-index:9999;pointer-events:none;padding:2px 6px;border-radius:4px;
+    background:var(--text);color:#fff;font-size:10.5px;font-weight:500;line-height:1.4;
+    font-variant-numeric:tabular-nums;white-space:nowrap;opacity:0;transition:opacity .08s ease;}
+  .date-tip.show{opacity:1;}
 </style>
 </head>
 <body class="sidebar-collapsed">
@@ -515,6 +520,25 @@ function fmtNum2(n){ if(n==null||!isFinite(n)) return ''; return n.toLocaleStrin
 function fmtPct(n){ if(n==null||!isFinite(n)) return ''; return (n*100).toFixed(1)+'%'; }
 function fmtPctInt(n){ if(n==null||!isFinite(n)) return ''; return Math.round(n*100)+'%'; }
 function toNum(v){ if(v==null||v==='') return null; const n=Number(String(v).replace(/,/g,'').trim()); return isFinite(n)?n:null; }
+/* 원가 변경 날짜: 'YYYY-MM-DD'(한국 시간) 로 저장, 말풍선엔 12/16 처럼 표시 */
+function todayKST(){ return new Date(Date.now()+9*3600e3).toISOString().slice(0,10); }
+function fmtShortDate(d){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||''));
+  if(!m) return '';
+  const md=Number(m[2])+'/'+Number(m[3]);
+  return m[1]===todayKST().slice(0,4)? md : m[1].slice(2)+'/'+md;
+}
+/* 원가(NEW)를 고치면: 이전 원가(NEW) 값과 날짜를 원가로 넘기고, 원가(NEW)는 오늘 날짜로 표시.
+   같은 날 다시 고친 건 오타 수정으로 보고 원가는 그대로 둔다. */
+function applyOriginNEdit(r, prevVal){
+  const today=todayKST();
+  if(r.originN==null){ delete r.originNDate; return; }
+  if(r.originNDate!==today && prevVal!=null){
+    r.origin=prevVal;
+    if(r.originNDate) r.originDate=r.originNDate; else delete r.originDate;
+  }
+  r.originNDate=today;
+}
 function uid(){ return 'r_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function showToast(msg,color){
   const t=document.getElementById('toast');
@@ -672,7 +696,12 @@ function renderCell(r, col){
     const s=String(display).trim();
     if(s && !/^\d+$/.test(s)) extra=' sku-alert';
   }
-  return `<div class="cell editable ${align}${extra}" data-k="${col.k}" data-type="${col.type}">${inner}</div>`;
+  let dateAttr='';
+  if(col.k==='originN' || col.k==='origin'){
+    const d=fmtShortDate(col.k==='originN'? r.originNDate : r.originDate);
+    if(d) dateAttr=` data-date="${d}"`;
+  }
+  return `<div class="cell editable ${align}${extra}" data-k="${col.k}" data-type="${col.type}"${dateAttr}>${inner}</div>`;
 }
 
 function render(){
@@ -742,6 +771,24 @@ function initTableDelegation(){
   // 초기 상태 반영
   tbl.classList.toggle('vp-expanded', vpExpanded);
   const tbody=document.getElementById('tbody');
+  const tip=document.createElement('div');
+  tip.className='date-tip';
+  document.body.appendChild(tip);
+  const hideTip=()=>tip.classList.remove('show');
+  tbody.addEventListener('mouseover', e=>{
+    const cell=e.target.closest('.cell[data-date]');
+    if(!cell || cell.getAttribute('contenteditable')==='true'){ hideTip(); return; }
+    tip.textContent=cell.dataset.date;
+    const rc=cell.getBoundingClientRect();
+    tip.classList.add('show');
+    const w=tip.offsetWidth;
+    tip.style.left=Math.max(4, rc.right-w-4)+'px';
+    tip.style.top=Math.max(4, rc.top-tip.offsetHeight+3)+'px';
+  });
+  tbody.addEventListener('mouseleave', hideTip);
+  tbody.addEventListener('mousedown', hideTip);
+  tbody.addEventListener('mouseout', e=>{ if(!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.cell[data-date]')) hideTip(); });
+  document.querySelector('.table-wrap')?.addEventListener('scroll', hideTip, {passive:true});
   tbody.addEventListener('click', e=>{
     const btn = e.target.closest('button[data-act]');
     if(btn){
@@ -816,7 +863,10 @@ function startEdit(el, id){
     const newVal=NUM_KEYS.has(k)?toNum(txt):txt;
     if((r[k]??'')!==(newVal??'')){
       const wasNewProduct = String(r[k]||'').trim() === '신제품' && k==='sku';
+      const prevVal=r[k];
       setValue(r,k,newVal);
+      if(k==='originN') applyOriginNEdit(r, prevVal);
+      else if(k==='origin'){ if(newVal==null) delete r.originDate; else r.originDate=todayKST(); }
       /* 소비자가가 바뀌면 매입가를 자동 갱신.
          - 기존 SKU: 마진율 31% (=소비자가×0.69)
          - 신제품(sku='신제품'): 마진율 25% (=소비자가×0.75)
@@ -1000,7 +1050,7 @@ async function save(){
       const {_id,_new,...rest}=r;
       return rest;
     });
-    const payload={rows:rowsPayload, colWidths:getColWidths(), tombstones};
+    const payload={rows:rowsPayload, colWidths:getColWidths(), tombstones, client:'margin-v2'};
     const res=await fetch('/api/margin-state',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
