@@ -341,6 +341,61 @@
     border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer;
   }
   .month-bar .batch-btn:hover { background: var(--accent); color: #fff; }
+  .month-bar .mtab.growth { margin-left: 6px; color: var(--deduct); border-color: #dccfe6; background: #faf7fc; }
+  .month-bar .mtab.growth:hover { border-color: var(--deduct); }
+  .month-bar .mtab.growth.has-data::after { background: var(--deduct); }
+  .month-bar .mtab.growth.active { background: var(--deduct); color: #fff; border-color: var(--deduct); }
+  .month-bar .mtab.growth.active.has-data::after { background: #fff; }
+
+  /* 연도 대토글 (헤더 '정산' 옆) */
+  .title-row { display: flex; align-items: center; gap: 16px; }
+  .year-toggle { display: inline-flex; gap: 6px; }
+  .year-toggle .ytab {
+    padding: 5px 18px; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; font-family: inherit;
+    background: var(--surface); color: var(--text-hint);
+    border: 1.5px solid var(--border-strong); border-radius: 9px; cursor: pointer; transition: all .12s;
+  }
+  .year-toggle .ytab:hover { color: var(--text); border-color: var(--accent); }
+  .year-toggle .ytab.has-data { color: var(--text); }
+  .year-toggle .ytab.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* 성장장려금 탭 */
+  .growth-view {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 18px 16px; margin-bottom: 12px;
+  }
+  .growth-view .gv-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .growth-view .gv-title { font-size: 15px; font-weight: 700; }
+  .growth-view .gv-total { font-size: 13px; color: var(--text-hint); }
+  .growth-view .gv-total strong { font-size: 16px; color: var(--deduct); font-weight: 800; margin-left: 6px; }
+  .growth-view .gv-desc { font-size: 11.5px; color: var(--text-hint); margin-bottom: 12px; line-height: 1.5; }
+  table.growth { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  table.growth th {
+    background: #faf7f3; font-weight: 700; font-size: 11px; color: var(--text-hint);
+    padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right;
+  }
+  table.growth th.left, table.growth td.left { text-align: left; }
+  table.growth td { padding: 5px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  table.growth td.ref { color: var(--text-hint); }
+  table.growth tr.sum td { font-weight: 700; background: #fdfbf9; border-top: 1px solid var(--border-strong); border-bottom: none; padding: 8px 10px; }
+  table.growth tr.sum td.amt { color: var(--deduct); }
+  table.growth .gm-link {
+    font: inherit; font-weight: 700; color: var(--text); background: none; border: none; padding: 0; cursor: pointer;
+  }
+  table.growth .gm-link:hover { color: var(--deduct); text-decoration: underline; }
+  table.growth .gm-link .arr { font-size: 11px; color: var(--text-hint); margin-left: 3px; }
+  table.growth input {
+    padding: 5px 8px; font-size: 13px; font-family: inherit; text-align: right;
+    border: 1px solid var(--border-strong); border-radius: 6px; background: #fdfbf9;
+  }
+  table.growth input:focus { outline: none; border-color: var(--deduct); }
+  table.growth input.g-rate { width: 64px; }
+  table.growth input.g-amt { width: 150px; }
+  table.growth .pct { color: var(--text-hint); margin-left: 3px; font-size: 12px; }
+  /* 상계처리 › 성장장려금 칸 — 2027~ 성장장려금 탭 연동 */
+  .deduct-panel .dp-cell input.linked { background: #faf7fc; border-color: #dccfe6; color: var(--deduct); font-weight: 700; cursor: pointer; }
+  .deduct-panel .dp-cell label .g-link { color: var(--deduct); cursor: pointer; font-weight: 600; }
+  .deduct-panel .dp-cell label .g-link:hover { text-decoration: underline; }
 
   /* 상계처리 패널 */
   .deduct-panel {
@@ -392,7 +447,10 @@
 <body>
 <div class="wrap">
   <header class="page">
-    <h1>정산</h1>
+    <div class="title-row">
+      <h1>정산</h1>
+      <div class="year-toggle" id="year-toggle"><!-- 연도 대토글 JS 렌더 --></div>
+    </div>
     <div class="map-info" id="map-info">매핑 로드 중…</div>
   </header>
 
@@ -404,6 +462,10 @@
     <input type="file" id="batch-maps-input" webkitdirectory directory multiple style="display:none">
   </div>
 
+  <!-- 성장장려금 탭 (2027~): 월별 적용 구간·금액 입력 → 해당 월 상계처리 › 성장장려금으로 반영 -->
+  <div class="growth-view" id="growth-view" hidden></div>
+
+  <div id="month-content">
   <div class="drops">
     <div class="drop cpc" id="drop-cpc">
       <div class="drop-tag">파일 1 · CPC 광고비 <span class="drop-path-inline" data-key="cpc">광고센터 › 일별 광고보고서</span></div>
@@ -453,7 +515,7 @@
       <span class="dp-src">공제금액계정 › 지급처리결과 · 상계금액</span>
     </div>
     <div class="dp-grid">
-      <div class="dp-cell"><label>성장장려금</label><input type="text" data-k="growth" inputmode="numeric" placeholder="0"></div>
+      <div class="dp-cell"><label id="dp-growth-label">성장장려금</label><input type="text" data-k="growth" inputmode="numeric" placeholder="0"></div>
       <div class="dp-cell"><label>프리미엄 데이터 <small>(½ 적용된 값 · 고정)</small><small id="csvs-note" style="color:var(--neg); margin-left:4px; display:none;">· CSVS 포함</small></label><input type="text" data-k="premium" inputmode="numeric" placeholder="0" readonly title="deductions.json 기준 고정값 (UI 수정 불가)" style="background:#f5f5f5;cursor:not-allowed;"></div>
       <div class="dp-cell"><label>DA <small>Display AD &amp; Rocket Insight</small></label><input type="text" data-k="da" inputmode="numeric" placeholder="0"></div>
       <div class="dp-cell"><label>쿠팡 체험단</label><input type="text" data-k="trial" inputmode="numeric" placeholder="0"></div>
@@ -480,6 +542,7 @@
   <div class="result-box" id="result-sku" hidden></div>
   <div id="result-returns"></div>
   <div id="result-brands"></div>
+  </div><!-- /month-content -->
   </div><!-- /view-monthly -->
 
 </div>
@@ -1311,7 +1374,9 @@ function aggregate() {
   if (activeYm && trialOverride && trialOverride[activeYm]) {
     for (const [sku, val] of Object.entries(trialOverride[activeYm])) addTrialEntry(sku, val);
   } else if (activeMonth === 'ALL' && trialOverride) {
-    for (const monthMap of Object.values(trialOverride)) {
+    // 전체 = 선택 연도 전체 (연도 대토글)
+    for (const [ym, monthMap] of Object.entries(trialOverride)) {
+      if (!inActiveYear(ym)) continue;
       for (const [sku, val] of Object.entries(monthMap)) addTrialEntry(sku, val);
     }
   }
@@ -1330,7 +1395,7 @@ function aggregate() {
       if (!r || r.type !== '체험단') continue;
       const rowYm = String(r.date || '').slice(0, 7);
       if (!isAllMonth && promoYm && !rowYm.startsWith(promoYm)) continue;
-      if (isAllMonth && !/^\d{4}-\d{2}/.test(rowYm)) continue;
+      if (isAllMonth && (!/^\d{4}-\d{2}/.test(rowYm) || !inActiveYear(rowYm))) continue;
       const sku = String(r.skuId || '').trim();
       if (!sku) continue;
       if (!isOurBrand(sku)) continue;  // 오아/보아르 외 브랜드는 제외
@@ -2100,6 +2165,7 @@ function renderBrands(allEntries, hasSales) {
   total.awd = awardsTotal;
   // 상계 breakdown (4그룹): 성장장려금 / 프리미엄 데이터 / 체험단 / DA(DA+어워즈+PPIR)
   total.dGrowth  = deductD ? (deductD.growth  || 0) : 0;
+  total.dGrowthRate = (deductD && activeMonth !== 'ALL') ? (deductD.growthRate || '') : '';  // 2027~ 성장장려금 탭 구간(%)
   total.dPremium = deductD ? (deductD.premium || 0) : 0;
   total.dTrial   = deductD ? (deductD.trial   || 0) : 0;
   total.dDA      = deductD ? ((deductD.da||0) + (deductD.awards||0) + (deductD.ppir||0)) : 0;
@@ -2159,7 +2225,7 @@ function renderBrands(allEntries, hasSales) {
             if ((a.dPpir||0)   > 0) daExtras.push('PPIR');
             const daLabel = '· DA' + (daExtras.length === 1 ? ` (${daExtras[0]} 포함)` : daExtras.length === 2 ? ` (${daExtras.join('+')})` : '');
             return `<span class="b-k">상계</span><span class="b-v" style="color:var(--deduct);font-weight:600;">-${fmtWon(a.deduct)}</span>`
-              + row('· 성장장려금', a.dGrowth)
+              + row('· 성장장려금' + (a.dGrowthRate ? ` (${esc(a.dGrowthRate)}% 구간)` : ''), a.dGrowth)
               + row('· 프리미엄 데이터', a.dPremium)
               + row('· 체험단', a.dTrial)
               + row(daLabel, a.dDA);
@@ -2506,7 +2572,46 @@ window.addEventListener('drop',     e => { if (!e.target.closest('.drop')) e.pre
 
 /* ═══════════════════════ 월별 탭 & 폴더 일괄 처리 ═══════════════════════ */
 const MONTHS_LS = 'settle_months_v1';
-let activeMonth = null;  // null=기본(단일 업로드 모드), 'YYYY-MM', 'ALL'
+let activeMonth = null;  // null=기본(단일 업로드 모드), 'YYYY-MM', 'ALL'(= activeYear 전체)
+let activeYear = null;   // 연도 대토글 — 월 탭/전체 합산 범위. activeMonth와 별개로 유지
+let viewMode = 'month';  // 'month' | 'growth'(성장장려금 탭). growth 화면에서도 activeMonth는 그대로 둠
+const FIRST_YEAR = 2026;
+const GROWTH_TAB_FROM = 2027;  // 성장장려금 탭은 2027년부터 (연도별 구간 계약)
+const DEDUCT_ZERO = () => ({ growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 });
+
+const ymOf = (y, m) => `${y}-${String(m).padStart(2,'0')}`;
+const yearOfYm = ym => (/^\d{4}-\d{2}$/.test(String(ym || '')) ? Number(String(ym).slice(0, 4)) : null);
+function inActiveYear(ym) { return !activeYear || String(ym || '').startsWith(activeYear + '-'); }
+const hasGrowthTab = y => Number(y) >= GROWTH_TAB_FROM;
+// 해당 월의 성장장려금이 성장장려금 탭에서 관리되는지 (2027~ 개별 월)
+const isGrowthLinkedMonth = ym => !!yearOfYm(ym) && hasGrowthTab(yearOfYm(ym));
+// 파일 데이터가 있는 월만 '데이터 있음' 표시 (성장장려금만 입력된 월은 점 표시 안 함)
+const hasFileData = e => !!(e && (e.cpc || e.coupon || e.sales));
+function monthsOfYear(y) { return Array.from({ length: 12 }, (_, i) => ymOf(y, i + 1)); }
+function yearList() {
+  const now = new Date();
+  let maxY = Math.max(GROWTH_TAB_FROM, now.getFullYear());
+  for (const ym of Object.keys(monthsStore())) {
+    const y = yearOfYm(ym);
+    if (y && y > maxY) maxY = y;
+  }
+  const arr = [];
+  for (let y = FIRST_YEAR; y <= maxY; y++) arr.push(y);
+  return arr;
+}
+function prevMonthYm() {
+  const now = new Date();
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return ymOf(prev.getFullYear(), prev.getMonth() + 1);
+}
+// 연도 없는 파일명(MMDD-MMDD, (N).csv)의 연도 추정:
+// 선택 연도에 그 월이 미래가 아니면 선택 연도, 아니면 '현재 이전 가장 가까운' 연도 (1월에 12월 파일 → 전년)
+function resolveYearForMonth(mm) {
+  const now = new Date();
+  const curYm = ymOf(now.getFullYear(), now.getMonth() + 1);
+  if (activeYear && ymOf(activeYear, mm) <= curYm) return activeYear;
+  return mm > now.getMonth() + 1 ? now.getFullYear() - 1 : now.getFullYear();
+}
 
 function monthsStore()      { try { return JSON.parse(localStorage.getItem(MONTHS_LS) || '{}'); } catch { return {}; } }
 function saveMonthsStore(o) {
@@ -2567,7 +2672,12 @@ function detectYm(name) {
   // CPC: ...dailySettlement-20260101-20260131.xlsx / 일별광고비정산보고서-20260101-20260131.xlsx
   let m = n.match(/(?:dailySettlement|일별광고비정산보고서)-(\d{4})(\d{2})\d{2}-\d{8}/);
   if (m) return `${m[1]}-${m[2]}`;
-  // 쿠폰 신규: coupon_YYYY_MM_DD_N월.xls
+  // 쿠폰 신규: coupon_YYYY_MM_DD_N월.xls — YYYY_MM은 다운로드일. N월 > 다운로드월이면 전년 (2027_01_xx_12월 → 2026-12)
+  m = n.match(/coupon_(\d{4})_(\d{2})_\d{2}.*?(\d{1,2})월/);
+  if (m) {
+    const y = Number(m[1]) - (Number(m[3]) > Number(m[2]) ? 1 : 0);
+    return ymOf(y, Number(m[3]));
+  }
   m = n.match(/coupon.*?(\d{4}).*?(\d{1,2})월/);
   if (m) return `${m[1]}-${String(m[2]).padStart(2,'0')}`;
   // 쿠폰 구버전: coupon_YYYY_MM_DD (N).xls
@@ -2581,51 +2691,76 @@ function detectYm(name) {
   // 매출성장광고보고서_20260101_20260131.xlsx
   m = n.match(/매출성장광고보고서[_-](\d{4})(\d{2})\d{2}[_-]\d{8}/);
   if (m) return `${m[1]}-${m[2]}`;
-  // 매출성장광고보고서 신규: MMDD-MMDD (예: 0201-0228) — 연도 생략, 올해로 간주
+  // 매출성장광고보고서 신규: MMDD-MMDD (예: 0201-0228) — 연도 생략 → 선택 연도/직전 연도 추정
   m = n.match(/(\d{2})(\d{2})-(\d{2})(\d{2})(?!\d)/);
   if (m) {
     const mm = m[1], dd1 = m[2], mm2 = m[3], dd2 = m[4];
     // 같은 달 범위(또는 연속월 말일)인 경우만 월 판별로 사용
     if (mm === mm2 || (dd1 === '01' && (dd2 === '28' || dd2 === '29' || dd2 === '30' || dd2 === '31'))) {
-      return `${new Date().getFullYear()}-${mm}`;
+      return ymOf(resolveYearForMonth(Number(mm)), Number(mm));
     }
   }
-  // CSV/XLSX 파일명 끝에 ` (N).ext` — 괄호 안 숫자를 월로 인식 (올해 기준)
+  // CSV/XLSX 파일명 끝에 ` (N).ext` — 괄호 안 숫자를 월로 인식 (연도: 선택 연도/직전 연도 추정)
   // 예: 일간종합성과지표_20261112143420 (8).csv → 2026-08
   //     SALES_ANALYSIS_DAILY_PERFORMANCE (1).csv → 2026-01
   m = n.match(/\((\d{1,2})\)\.(?:csv|xlsx?)$/i);
   if (m) {
     const mm = Number(m[1]);
-    if (mm >= 1 && mm <= 12) return `${new Date().getFullYear()}-${String(mm).padStart(2,'0')}`;
+    if (mm >= 1 && mm <= 12) return ymOf(resolveYearForMonth(mm), mm);
   }
   // 월정보 없음 — null 반환
   return null;
 }
 
-// 올해 1월 ~ 현재월 목록 (1월엔 전년 12월도 포함)
-function monthList() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const upto = now.getMonth() + 1;
-  const arr = [];
-  if (upto === 1) arr.push(`${year - 1}-12`);
-  for (let i = 1; i <= upto; i++) arr.push(`${year}-${String(i).padStart(2,'0')}`);
-  return arr;
+// 연도 대토글 (헤더 '정산' 옆) — 연도 선택 시 그 연도의 월 탭만 노출
+function renderYearToggle() {
+  const box = document.getElementById('year-toggle');
+  if (!box) return;
+  const store = monthsStore();
+  box.innerHTML = yearList().map(y => {
+    const has = Object.keys(store).some(ym => ym.startsWith(y + '-') && hasFileData(store[ym]));
+    const cls = (activeYear === y ? ' active' : '') + (has ? ' has-data' : '');
+    return `<button class="ytab${cls}" data-y="${y}">${y}</button>`;
+  }).join('');
+  box.querySelectorAll('.ytab').forEach(b => b.addEventListener('click', () => switchYear(Number(b.dataset.y))));
+}
+
+// 연도 전환: 같은 월(전년 동월 비교) → 그 연도 최근 데이터 월 → 1월 순으로 선택
+function switchYear(y) {
+  if (!y || y === activeYear) return;
+  const store = monthsStore();
+  const curMm = /^\d{4}-\d{2}$/.test(activeMonth || '') ? Number(activeMonth.slice(5)) : 0;
+  const sameMonth = curMm ? ymOf(y, curMm) : null;
+  const withData = monthsOfYear(y).filter(ym => hasFileData(store[ym]));
+  const target = (sameMonth && hasFileData(store[sameMonth])) ? sameMonth
+    : withData.length ? withData[withData.length - 1]
+    : ymOf(y, 1);
+  activeYear = y;
+  switchMonth(target);
 }
 
 function renderMonthTabs() {
   const bar = document.getElementById('month-bar');
   if (!bar) return;
+  renderYearToggle();
   const store = monthsStore();
-  const months = monthList();
+  const y = activeYear || new Date().getFullYear();
+  const months = monthsOfYear(y);
+  const isGrowth = viewMode === 'growth';
   const tabsHtml = months.map(m => {
-    const has = !!store[m];
-    const cls = (activeMonth === m ? 'active' : '') + (has ? ' has-data' : '');
+    const has = hasFileData(store[m]);
+    const cls = (!isGrowth && activeMonth === m ? 'active' : '') + (has ? ' has-data' : '');
     return `<button class="mtab ${cls}" data-m="${m}">${m}</button>`;
   }).join('');
-  const allCls = (activeMonth === 'ALL' ? 'active' : '') + (Object.keys(store).length ? ' has-data' : '');
-  const allTab = `<button class="mtab all ${allCls}" data-m="ALL">전체</button>`;
-  bar.innerHTML = tabsHtml + allTab +
+  let growthTab = '';
+  if (hasGrowthTab(y)) {
+    const gHas = months.some(m => store[m] && store[m].deductions && Number(store[m].deductions.growth) > 0);
+    growthTab = `<button class="mtab growth ${isGrowth ? 'active' : ''}${gHas ? ' has-data' : ''}" data-m="GROWTH" title="${y}년 월별 성장장려금 구간·금액 입력 → 각 월 상계처리에 반영">성장장려금</button>`;
+  }
+  const allHas = months.some(m => hasFileData(store[m]));
+  const allCls = (!isGrowth && activeMonth === 'ALL' ? 'active' : '') + (allHas ? ' has-data' : '');
+  const allTab = `<button class="mtab all ${allCls}" data-m="ALL" title="${y}년 전체 합산">전체</button>`;
+  bar.innerHTML = tabsHtml + growthTab + allTab +
     '<div class="spacer"></div>' +
     '<button class="batch-btn" id="batch-maps-btn" title="폴더 선택 → 파일 1~5 전부 자동 분류/파싱 (파일명 패턴으로 월 매칭). dailySettlement*.xlsx, coupon_*.xls, Coupang_Stocked_Data_List*.xlsx, 매출성장광고보고서*.xlsx, *일간종합성과지표*.csv / *SALES_ANALYSIS*.csv">📁 전체 파일 일괄 처리</button>' +
     '<input type="file" id="batch-maps-input" webkitdirectory directory multiple style="display:none">';
@@ -2636,19 +2771,21 @@ function renderMonthTabs() {
 
 function loadMonthDataIntoState(m) {
   if (m === 'ALL') {
-    // 전체 병합
+    // 전체 병합 — 금액 데이터(cpc/쿠폰/입고/반출)는 선택 연도만, 매핑(patotal/salesanalysis)은 전 월 병합 유지
     const store = monthsStore();
     const cpcAll = [], couAll = [];
     const slAll = {}, rtAll = {};
     const paAll = {}, saAll = {};
-    for (const d of Object.values(store)) {
-      if (Array.isArray(d.cpc)) cpcAll.push(...d.cpc);
-      if (Array.isArray(d.coupon)) couAll.push(...d.coupon);
-      for (const [sku, v] of Object.entries(d.sales || {})) {
+    for (const [ym, d] of Object.entries(store)) {
+      if (!d) continue;
+      const inYear = inActiveYear(ym);
+      if (inYear && Array.isArray(d.cpc)) cpcAll.push(...d.cpc);
+      if (inYear && Array.isArray(d.coupon)) couAll.push(...d.coupon);
+      for (const [sku, v] of Object.entries(inYear ? (d.sales || {}) : {})) {
         const e = slAll[sku] || (slAll[sku] = { qty:0, gmvCogs:0, name:v.name||'', brand:v.brand||'' });
         e.qty += Number(v.qty)||0; e.gmvCogs += Number(v.gmvCogs)||0;
       }
-      for (const [sku, v] of Object.entries(d.returns || {})) {
+      for (const [sku, v] of Object.entries(inYear ? (d.returns || {}) : {})) {
         const e = rtAll[sku] || (rtAll[sku] = { qty:0, gmvCogs:0, name:v.name||'' });
         e.qty += Number(v.qty)||0; e.gmvCogs += Number(v.gmvCogs)||0;
       }
@@ -2669,7 +2806,7 @@ function loadMonthDataIntoState(m) {
     returnsData = Object.keys(rtAll).length ? rtAll : null;
     paTotalData = Object.keys(paAll).length ? paAll : null;
     salesAnalysisData = Object.keys(saAll).length ? saAll : null;
-    lsSave(LS.cpcName, '(전체 합산)');
+    lsSave(LS.cpcName, `(${activeYear || ''} 전체 합산)`);
     rebuildMonthMaps();
     return;
   }
@@ -2695,7 +2832,27 @@ function loadMonthDataIntoState(m) {
   rebuildMonthMaps();
 }
 
+// 월 화면 ↔ 성장장려금 화면 전환 (월 화면 요소는 #month-content로 묶어 통째로 숨김)
+function applyViewMode() {
+  const mc = document.getElementById('month-content');
+  const gv = document.getElementById('growth-view');
+  if (mc) mc.hidden = viewMode === 'growth';
+  if (gv) gv.hidden = viewMode !== 'growth';
+}
+
 function switchMonth(m) {
+  if (m === 'GROWTH') {
+    // 성장장려금 탭 — activeMonth(월 데이터 상태)는 건드리지 않고 화면만 전환
+    viewMode = 'growth';
+    applyViewMode();
+    renderMonthTabs();
+    renderGrowthView();
+    return;
+  }
+  viewMode = 'month';
+  applyViewMode();
+  const y = yearOfYm(m);
+  if (y) activeYear = y;
   activeMonth = m;
   loadMonthDataIntoState(m);
   renderMonthTabs();
@@ -2724,11 +2881,12 @@ function updateDropLabelsFromState(m) {
     }
   };
   if (m === 'ALL') {
-    setLabel('cpc', '(전체 합산)');
-    setLabel('coupon', '(전체 합산)');
-    setLabel('sales', '(전체 합산)');
-    setLabel('patotal', '(전체 합산)');
-    setLabel('salesanalysis', '(전체 합산)');
+    const allLab = `(${activeYear || ''} 전체 합산)`;
+    setLabel('cpc', allLab);
+    setLabel('coupon', allLab);
+    setLabel('sales', allLab);
+    setLabel('patotal', allLab);
+    setLabel('salesanalysis', allLab);
   } else {
     setLabel('cpc', d.cpcName || '');
     setLabel('coupon', d.couponName || '');
@@ -2739,12 +2897,14 @@ function updateDropLabelsFromState(m) {
 }
 
 function renderEmptyResult() {
+  // 데이터 없는 월: 직전 월 SKU 집계가 남아 순수익이 잘못 표시되지 않도록 비움
+  currentBySku = null; window.currentBySku = null;
   const r = document.getElementById('result');
   if (r) r.innerHTML = `<div class="empty">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6">
       <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/>
     </svg>
-    <div>${activeMonth && activeMonth !== 'ALL' ? `${activeMonth} 데이터 없음 — 파일을 올리거나 폴더 일괄 처리하세요.` : '파일을 업로드하거나 월 탭을 선택하세요.'}</div>
+    <div>${activeMonth && activeMonth !== 'ALL' ? `${activeMonth} 데이터 없음 — 파일을 올리거나 폴더 일괄 처리하세요.` : activeMonth === 'ALL' ? `${activeYear || ''}년 데이터 없음 — 월 탭에서 파일을 올리세요.` : '파일을 업로드하거나 월 탭을 선택하세요.'}</div>
   </div>`;
   const rs = document.getElementById('result-sku'); if (rs) rs.hidden = true;
   const rr = document.getElementById('result-returns'); if (rr) rr.innerHTML = '';
@@ -2922,8 +3082,8 @@ function getActiveDeductions() {
   if (activeMonth === 'ALL') {
     const store = monthsStore();
     const sum = { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 };
-    for (const d of Object.values(store)) {
-      if (!d.deductions) continue;
+    for (const [ym, d] of Object.entries(store)) {
+      if (!d || !d.deductions || !inActiveYear(ym)) continue;  // 전체 = 선택 연도만
       for (const k of Object.keys(sum)) sum[k] += Number(d.deductions[k]||0);
     }
     return sum;
@@ -2955,12 +3115,28 @@ function renderDeductPanel() {
   const isAll = activeMonth === 'ALL';
   const d = getActiveDeductions();
   if (label) {
-    label.textContent = activeMonth ? (isAll ? '· 전체 합산 (읽기전용)' : `· ${activeMonth}`) : '· 월 탭을 선택하세요';
+    label.textContent = activeMonth ? (isAll ? `· ${activeYear || ''} 전체 합산 (읽기전용)` : `· ${activeMonth}`) : '· 월 탭을 선택하세요';
+  }
+  // 2027~: 성장장려금은 '성장장려금' 탭이 단일 입력처 → 여기선 읽기전용 표시 + 구간 배지 + 탭 바로가기
+  const growthLinked = !isAll && isGrowthLinkedMonth(activeMonth);
+  const gLabel = document.getElementById('dp-growth-label');
+  if (gLabel) {
+    const rate = growthLinked && d && d.growthRate ? `${esc(d.growthRate)}% 구간 · ` : '';
+    gLabel.innerHTML = growthLinked
+      ? `성장장려금 <small class="g-link" title="성장장려금 탭에서 입력">${rate}성장장려금 탭 ↗</small>`
+      : '성장장려금';
+    const gl = gLabel.querySelector('.g-link');
+    if (gl) gl.addEventListener('click', () => switchMonth('GROWTH'));
   }
   inputs.forEach(inp => {
     const k = inp.dataset.k;
     inp.value = d ? fmtInput(d[k]||0) : '';
     inp.disabled = !activeMonth || isAll;
+    if (k === 'growth') {
+      inp.readOnly = growthLinked;
+      inp.classList.toggle('linked', growthLinked);
+      inp.title = growthLinked ? '성장장려금 탭에서 입력한 값 (클릭 → 성장장려금 탭)' : '';
+    }
   });
   sumEl.textContent = d ? fmtWon(calcDeductSum(d)) : '—';
   // CSVS 안내: 2·3·4·5월에만 표시
@@ -2974,6 +3150,7 @@ function renderDeductPanel() {
 function onDeductInput(e) {
   if (!activeMonth || activeMonth === 'ALL') return;
   const inp = e.target;
+  if (inp.readOnly) return;  // 프리미엄(고정) · 2027~ 성장장려금(탭 연동)
   const raw = parseWon(inp.value);
   inp.value = fmtInput(raw);
   const store = monthsStore();
@@ -2990,6 +3167,9 @@ function onDeductInput(e) {
 document.querySelectorAll('#deduct-panel input[data-k]').forEach(inp => {
   inp.addEventListener('input', onDeductInput);
   inp.addEventListener('blur', e => { e.target.value = fmtInput(parseWon(e.target.value)); });
+  if (inp.dataset.k === 'growth') {
+    inp.addEventListener('click', () => { if (inp.classList.contains('linked')) switchMonth('GROWTH'); });
+  }
 });
 
 // 월 순수익 요약: 오아+보아르만 집계하고 상계처리 차감
@@ -3023,6 +3203,8 @@ function applyDeductionsToSummary() {
   // 추가 상계 = full 6-item − 브랜드카드에 이미 반영된 (체험단+어워즈)
   const extraRemaining = Math.max(0, extra - brandTrialSum - awardsTotal);
   if (!d || (extra === 0 && brandCardsSum === 0)) { box.hidden = true; box.innerHTML = ''; return; }
+  // 파일 데이터가 없는 월(예: 성장장려금만 입력된 2027-01)은 '순수익 = −상계'가 의미 없어 숨김
+  if (!currentBySku && !returnsData) { box.hidden = true; box.innerHTML = ''; return; }
   const finalProfit = brandCardsSum - extraRemaining;
   // 월 라벨
   let label = '최종 순수익';
@@ -3030,13 +3212,117 @@ function applyDeductionsToSummary() {
     const mNum = Number(activeMonth.slice(5)) || 0;
     if (mNum) label = `${mNum}월 순수익`;
   } else if (activeMonth === 'ALL') {
-    label = '전체 순수익';
+    label = `${activeYear || ''} 전체 순수익`;
   }
   // 미할당 체험단(= 월 전산 − 브랜드SKU 합)만 있으면 안내
   const trialResidual = Math.max(0, (Number(d.trial) || 0) - brandTrialSum);
   box.hidden = false;
   box.innerHTML = `
     <div class="dp-final-v ${finalProfit<0?'neg':'ok'}">${label} ${fmtWon(finalProfit)}</div>`;
+}
+
+/* ═══════════════════════ 성장장려금 탭 (2027~) ═══════════════════════
+ * 월별 적용 구간(%)·성장장려금(원) 입력 → store[ym].deductions.growth / growthRate 에 저장.
+ * 상계 합계·합계 카드 순수익이 같은 필드를 그대로 쓰므로 별도 동기화 불필요 (KV 공유도 기존 경로).
+ * 실입고 매입액(파일 3)은 참고용 — 2026년 실적 기준 성장장려금 ÷ 실입고 = 1.0~2.3%로 들쭉날쭉해서
+ * 자동 계산하지 않고 쿠팡 통보 금액을 그대로 입력받는다. */
+function growthBuyOf(entry) {
+  const s = entry && entry.sales;
+  if (!s) return 0;
+  let t = 0;
+  for (const v of Object.values(s)) t += Number(v && v.gmvCogs) || 0;
+  return Math.round(t);
+}
+const growthEffText = (amt, buy) => (amt > 0 && buy > 0) ? (amt / buy * 100).toFixed(2) + '%' : '—';
+
+function saveGrowthField(ym, key, val) {
+  const store = monthsStore();
+  const entry = store[ym] || (store[ym] = {});
+  entry.deductions = entry.deductions || DEDUCT_ZERO();
+  if (key === 'growthRate') {
+    if (val === '') delete entry.deductions.growthRate;
+    else entry.deductions.growthRate = val;
+  } else {
+    entry.deductions.growth = val;
+  }
+  saveMonthsStore(store);
+}
+
+function updateGrowthTotals() {
+  const box = document.getElementById('growth-view');
+  if (!box) return;
+  const store = monthsStore();
+  let sum = 0, effAmt = 0, effBuy = 0, buyAll = 0;
+  for (const ym of monthsOfYear(activeYear)) {
+    const e = store[ym] || {};
+    const amt = Number(e.deductions && e.deductions.growth) || 0;
+    const buy = growthBuyOf(e);
+    sum += amt; buyAll += buy;
+    if (amt > 0 && buy > 0) { effAmt += amt; effBuy += buy; }
+    const tr = box.querySelector(`tr[data-ym="${ym}"] .eff`);
+    if (tr) tr.textContent = growthEffText(amt, buy);
+  }
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('gv-sum', fmtWon(sum));
+  set('gv-sum2', fmtWon(sum));
+  set('gv-buy', buyAll ? fmtWon(buyAll) : '—');
+  set('gv-eff', growthEffText(effAmt, effBuy));
+}
+
+function renderGrowthView() {
+  const box = document.getElementById('growth-view');
+  if (!box) return;
+  const y = activeYear;
+  const store = monthsStore();
+  const rows = monthsOfYear(y).map(ym => {
+    const e = store[ym] || {};
+    const d = e.deductions || {};
+    return { ym, amt: Number(d.growth) || 0, rate: d.growthRate != null ? String(d.growthRate) : '', buy: growthBuyOf(e) };
+  });
+  box.innerHTML = `
+    <div class="gv-head">
+      <div class="gv-title">${y} 성장장려금</div>
+      <div class="gv-total">연 합계<strong id="gv-sum">—</strong></div>
+    </div>
+    <div class="gv-desc">
+      월별 <b>적용 구간</b>과 <b>성장장려금</b>을 입력하면 해당 월 탭의 <b>상계처리 › 성장장려금</b>에 자동 반영되어 상계 합계와 순수익에 포함됩니다. 월 이름을 누르면 그 월로 이동합니다.<br>
+      매입 대비 = 성장장려금 ÷ 실입고 매입액(파일 3). 쿠팡 산정 기준과 달라 참고용입니다.
+    </div>
+    <table class="growth">
+      <thead><tr>
+        <th class="left">월</th><th>적용 구간</th><th>성장장려금 (원)</th><th>실입고 매입액 (참고)</th><th>매입 대비</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map(r => `<tr data-ym="${r.ym}">
+          <td class="left"><button class="gm-link" type="button" data-go="${r.ym}" title="${r.ym} 정산으로 이동">${Number(r.ym.slice(5))}월<span class="arr">↗</span></button></td>
+          <td><input class="g-rate" data-ym="${r.ym}" inputmode="decimal" placeholder="—" value="${esc(r.rate)}"><span class="pct">%</span></td>
+          <td><input class="g-amt" data-ym="${r.ym}" inputmode="numeric" placeholder="0" value="${fmtInput(r.amt)}"></td>
+          <td class="ref">${r.buy ? fmtWon(r.buy) : '—'}</td>
+          <td class="ref eff">—</td>
+        </tr>`).join('')}
+      </tbody>
+      <tfoot><tr class="sum">
+        <td class="left">합계</td><td></td><td class="amt" id="gv-sum2">—</td><td id="gv-buy">—</td><td id="gv-eff">—</td>
+      </tr></tfoot>
+    </table>`;
+  updateGrowthTotals();
+
+  box.querySelectorAll('.gm-link').forEach(b => b.addEventListener('click', () => switchMonth(b.dataset.go)));
+  box.querySelectorAll('input.g-rate').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const v = inp.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+      if (v !== inp.value) inp.value = v;
+      saveGrowthField(inp.dataset.ym, 'growthRate', v);
+    });
+  });
+  box.querySelectorAll('input.g-amt').forEach(inp => {
+    inp.addEventListener('input', () => {
+      saveGrowthField(inp.dataset.ym, 'growth', parseWon(inp.value));
+      updateGrowthTotals();
+    });
+    inp.addEventListener('blur', () => { inp.value = fmtInput(parseWon(inp.value)); });
+    inp.addEventListener('change', () => renderMonthTabs());  // 탭 점(입력 있음) 갱신
+  });
 }
 
 // aggregate 완료 후 공제 반영. render()/renderSkuTable()를 가로채지 않고 wrapper로.
@@ -3293,19 +3579,13 @@ function augmentSkuMapFromMargin() {
   const store = monthsStore();
   const monthsWithData = Object.keys(store).filter(ym => store[ym].cpc || store[ym].coupon).sort();
   if (!activeMonth) {
-    const now = new Date();
-    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevYm = `${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
-    if (monthList().includes(prevYm)) {
-      activeMonth = prevYm;
-      loadMonthDataIntoState(activeMonth);
-      updateDropLabelsFromState(activeMonth);
-    } else if (monthsWithData.length) {
-      activeMonth = monthsWithData[monthsWithData.length - 1];
-      loadMonthDataIntoState(activeMonth);
-      updateDropLabelsFromState(activeMonth);
-    }
+    // 기본 = 직전월 (정산은 전월 마감 기준). 연도 대토글도 그 연도로 (1월이면 전년)
+    activeMonth = prevMonthYm();
+    activeYear = yearOfYm(activeMonth);
+    loadMonthDataIntoState(activeMonth);
+    updateDropLabelsFromState(activeMonth);
   }
+  if (!activeYear) activeYear = yearOfYm(activeMonth) || new Date().getFullYear();
   renderMonthTabs();
   renderDeductPanel();
   if (cpcData && couponData) aggregate();
