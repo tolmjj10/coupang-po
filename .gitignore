@@ -30,3 +30,4 @@ __pycache__/
 Thumbs.db
 
 daily-sales/
+scripts/refresh_inbound.lock

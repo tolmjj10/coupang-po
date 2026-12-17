@@ -261,10 +261,43 @@ def git_push_issue(n):
         subprocess.run(["git", "add", "data/이슈제품.xlsx"], cwd=REPO, check=True)
         msg = f"이슈제품 입고완료 메모 {n}건 자동 삭제"
         subprocess.run(["git", "commit", "-m", msg], cwd=REPO, check=True)
-        subprocess.run(["git", "push"], cwd=REPO, check=True)
+        if subprocess.run(["git", "push"], cwd=REPO).returncode != 0:
+            # 원격이 앞서 있으면(다른 자동화 커밋 등) rebase 후 한 번 더
+            print("[issue] push 거부 → git pull --rebase 후 재시도")
+            if subprocess.run(["git", "pull", "--rebase"], cwd=REPO).returncode != 0:
+                subprocess.run(["git", "rebase", "--abort"], cwd=REPO)
+                raise subprocess.CalledProcessError(1, "git pull --rebase")
+            subprocess.run(["git", "push"], cwd=REPO, check=True)
         print(f"[issue] git push 완료")
     except subprocess.CalledProcessError as e:
         print(f"[issue] git 실패: {e}")
+
+
+# 08:35 예약 작업과 run_daily.py(빌드 전 단계)가 같은 날 이 스크립트를 부르므로 겹치지 않게 잠금
+LOCK = REPO / "scripts" / "refresh_inbound.lock"
+
+def acquire_lock(wait_sec=360, stale_sec=900):
+    import time
+    deadline = time.time() + wait_sec
+    while True:
+        try:
+            fd = os.open(str(LOCK), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, f"{os.getpid()} {dt.datetime.now().isoformat()}".encode())
+            os.close(fd)
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - LOCK.stat().st_mtime > stale_sec:
+                    print("[lock] 오래된 잠금 파일 제거"); LOCK.unlink(); continue
+            except FileNotFoundError:
+                continue
+            if time.time() > deadline:
+                return False
+            time.sleep(5)
+
+def release_lock():
+    try: LOCK.unlink()
+    except FileNotFoundError: pass
 
 
 def main():
@@ -282,9 +315,14 @@ def main():
 
 
 if __name__ == "__main__":
+    if not acquire_lock():
+        print("[lock] 다른 실행이 6분 넘게 끝나지 않아 이번 실행은 건너뜀")
+        sys.exit(0)
     try: main()
     except Exception as e:
         import traceback
         print("[err] 실패:", e, file=sys.stderr)
         traceback.print_exc()
         sys.exit(1)
+    finally:
+        release_lock()
