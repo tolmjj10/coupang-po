@@ -1193,7 +1193,8 @@
       id: '', // id는 라벨 생략
       // 수량/가격
       qty: '수량', quantity: '수량', stock: '재고', sold: '판매량',
-      price: '판매가', cost: '원가', originN: '원가',
+      // 마진테이블 열 이름과 동일하게 (cost=매입가, origin=원가, originN=원가(NEW)). 예전엔 originN도 '원가'로 보여 원가 열과 헷갈렸음
+      price: '소비자가', cost: '매입가', origin: '원가', originN: '원가(NEW)',
       supplyPrice: '공급가', consumerPrice: '소비자가',
       oldPrice: '이전 판매가', newPrice: '새 판매가',
       oldSupply: '이전 공급가', newSupply: '새 공급가', newSupplyManual: '새 공급가(수기)',
