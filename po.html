@@ -677,9 +677,13 @@ async function loadMarginPrices() {
     const rows = Array.isArray(j) ? j : (j.rows || []);
     const map = {};
     const prodMap = {};
+    const proMap = {};
     rows.forEach(r => {
       const sku = String(r.sku || '').trim().toLowerCase();
       if (!sku) return;
+      // 프로코드: 마진테이블 프로코드 열 (매일 아침 ERP 제품 현황 조회 상품코드로 채움)
+      const pro = String(r.procode || '').trim();
+      if (pro && /^\d+$/.test(sku) && !proMap[norm(sku)]) proMap[norm(sku)] = pro;
       const cost = Number(String(r.cost || '').replace(/,/g,'')) || 0;
       if (cost > 0) map[sku] = cost;
       // 이름만 있어도 등록된 것으로 간주 — 미매칭 판정 완화용
@@ -688,8 +692,13 @@ async function loadMarginPrices() {
     });
     const prevCount = Object.keys(marginProductMap).length;
     const priceChanged = JSON.stringify(marginPriceMap) !== JSON.stringify(map);
+    const procodeChanged = Object.keys(proMap).length > 0 && JSON.stringify(marginSkuToProcodeMap) !== JSON.stringify(proMap);
     marginPriceMap = map;
     marginProductMap = prodMap;
+    if (Object.keys(proMap).length) {
+      marginSkuToProcodeMap = proMap;
+      try { localStorage.setItem('po_margin_procode_cache', JSON.stringify(proMap)); } catch(_) {}
+    }
     try {
       localStorage.setItem('po_margin_price_cache', JSON.stringify(map));
       localStorage.setItem('po_margin_product_cache', JSON.stringify(prodMap));
@@ -697,7 +706,7 @@ async function loadMarginPrices() {
     console.log('[po] 마진테이블 로드', Object.keys(map).length, '건 (전체', Object.keys(prodMap).length, '건)');
     // 이미 매칭 결과가 화면에 있고, 새 SKU 가 추가됐다면 자동 재매칭
     if (typeof matchedRows !== 'undefined' && matchedRows && matchedRows.length &&
-        Object.keys(prodMap).length !== prevCount && typeof runMatch === 'function') {
+        (Object.keys(prodMap).length !== prevCount || procodeChanged) && typeof runMatch === 'function') {
       console.log('[po] 마진테이블 변경 감지 → 자동 재매칭');
       try { runMatch(); } catch(_){}
     } else if (priceChanged && typeof matchedRows !== 'undefined' && matchedRows && matchedRows.length) {
@@ -782,86 +791,15 @@ window.addEventListener('DOMContentLoaded', loadProductStatus);
 window.addEventListener('focus', loadProductStatus);
 setInterval(loadProductStatus, 5 * 60000); // 5분 폴링
 
-/* ═══════════════════════ 마진테이블.xlsx 직접 로드 (SKU → 프로코드) ═══════════════════════
-   `data/마진테이블.xlsx` 원본 파일을 GitHub 에서 바로 fetch 해, SKU 기준으로 프로코드를 끌어온다.
-   이름이 아니라 SKU 로 매칭되므로 전산재고/제품현황 이름 폴백보다 신뢰도가 높다.
-   매입가.xlsx 를 세션에 올리지 않아도 마진테이블에 등록된 신제품이 자동 매칭된다. */
+/* ═══════════════════════ SKU → 프로코드 (마진테이블 프로코드 열) ═══════════════════════
+   예전엔 GitHub의 data/마진테이블.xlsx 를 받아 읽었지만, 2026-12-17부터 마진테이블(/api/margin-state)의
+   procode 열을 loadMarginPrices() 가 함께 읽는다. 값은 매일 아침 ERP 제품 현황 조회 상품코드로 채워진다.
+   여기서는 첫 화면이 빨리 뜨도록 지난번 값만 캐시에서 복구한다. */
 let marginSkuToProcodeMap = {}; // { normalizedSku: procode }
-let _mgProLastRunMs = 0;
-let _mgProLastSha = null;
-async function loadMarginProcodes() {
-  /* 캐시 복구 (최초 1회) */
-  if (!_mgProLastSha) {
-    try {
-      const cached = localStorage.getItem('po_margin_procode_cache');
-      if (cached) {
-        const m = JSON.parse(cached);
-        if (m && typeof m === 'object') marginSkuToProcodeMap = m;
-      }
-      _mgProLastSha = localStorage.getItem('po_margin_procode_sha') || '';
-    } catch (_) {}
-  }
-  /* 쿨다운: 60초 안에 한 번이라도 돌았으면 재실행 안 함 (focus 폭주 방지) */
-  const now = Date.now();
-  if (now - _mgProLastRunMs < 60000) return;
-  _mgProLastRunMs = now;
-  try {
-    const metaUrl = 'https://api.github.com/repos/tolmjj10/coupang-po/contents/' + encodeURI('data/마진테이블.xlsx') + '?ref=main';
-    const metaRes = await fetch(metaUrl, { cache: 'no-store', headers: { 'Accept': 'application/vnd.github+json' } });
-    if (!metaRes.ok) { console.warn('[po] 마진테이블 meta HTTP', metaRes.status); return; }
-    const meta = await metaRes.json();
-    /* sha 비교: 바뀐 게 없으면 xlsx 다운로드/파싱 스킵 */
-    if (meta.sha && meta.sha === _mgProLastSha && Object.keys(marginSkuToProcodeMap).length) {
-      return;
-    }
-    const abRes = await fetch(meta.download_url + (meta.download_url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
-    if (!abRes.ok) return;
-    const ab = await abRes.arrayBuffer();
-    const wb = XLSX.read(ab, { type: 'array' });
-    /* 시트 탐색: SKU + 프로코드 컬럼이 있는 시트를 오른쪽부터 찾음 (margin.html `_fetchMarginPro` 와 동일 패턴) */
-    const map = {};
-    let sheetUsed = '';
-    for (let si = wb.SheetNames.length - 1; si >= 0; si--) {
-      const ws = wb.Sheets[wb.SheetNames[si]];
-      const aoa = XLSX.utils.sheet_to_json(ws, { header:1, defval:'' });
-      let hIdx = -1;
-      for (let i = 0; i < Math.min(aoa.length, 15); i++) {
-        const row = (aoa[i]||[]).map(v => String(v||'').trim());
-        if (row.some(c => /^SKU\s*#?$/i.test(c))) { hIdx = i; break; }
-      }
-      if (hIdx < 0) continue;
-      const header = (aoa[hIdx]||[]).map(v => String(v||'').trim());
-      const skuCol = header.findIndex(h => /^SKU\s*#?$/i.test(h));
-      const proCol = header.findIndex(h => /^(프로\s*코드|procode|pro_?code)$/i.test(h));
-      if (skuCol < 0 || proCol < 0) continue;
-      for (let r = hIdx + 1; r < aoa.length; r++) {
-        const row = aoa[r] || [];
-        const sku = norm(row[skuCol]);
-        const procode = String(row[proCol]||'').trim();
-        if (!sku || !procode) continue;
-        if (!map[sku]) map[sku] = procode;
-      }
-      if (Object.keys(map).length) { sheetUsed = wb.SheetNames[si]; break; }
-    }
-    if (!Object.keys(map).length) { console.warn('[po] 마진테이블.xlsx 에서 SKU/프로코드 컬럼을 못 찾음'); return; }
-    const prevCount = Object.keys(marginSkuToProcodeMap).length;
-    marginSkuToProcodeMap = map;
-    _mgProLastSha = meta.sha || '';
-    try {
-      localStorage.setItem('po_margin_procode_cache', JSON.stringify(map));
-      if (_mgProLastSha) localStorage.setItem('po_margin_procode_sha', _mgProLastSha);
-    } catch(_) {}
-    console.log('[po] 마진테이블 프로코드 로드', Object.keys(map).length, '건 (시트:', sheetUsed + ')');
-    if (typeof matchedRows !== 'undefined' && matchedRows && matchedRows.length &&
-        Object.keys(map).length !== prevCount && typeof runMatch === 'function') {
-      console.log('[po] 마진테이블 프로코드 변경 감지 → 자동 재매칭');
-      try { runMatch(); } catch(_){}
-    }
-  } catch (e) { console.warn('[po] loadMarginProcodes 실패:', e.message); }
-}
-window.addEventListener('DOMContentLoaded', loadMarginProcodes);
-window.addEventListener('focus', loadMarginProcodes);
-setInterval(loadMarginProcodes, 5 * 60000);
+try {
+  const _cachedPro = localStorage.getItem('po_margin_procode_cache');
+  if (_cachedPro) { const m = JSON.parse(_cachedPro); if (m && typeof m === 'object') marginSkuToProcodeMap = m; }
+} catch (_) {}
 
 /* ═══════════════════════ EXCLUDED BRANDS ═══════════════════════ */
 const ALLOWED_BRAND_PREFIXES=['오아','보아르'];
