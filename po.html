@@ -687,6 +687,7 @@ async function loadMarginPrices() {
       if (name || cost > 0) prodMap[sku] = { name, cost };
     });
     const prevCount = Object.keys(marginProductMap).length;
+    const priceChanged = JSON.stringify(marginPriceMap) !== JSON.stringify(map);
     marginPriceMap = map;
     marginProductMap = prodMap;
     try {
@@ -699,6 +700,14 @@ async function loadMarginPrices() {
         Object.keys(prodMap).length !== prevCount && typeof runMatch === 'function') {
       console.log('[po] 마진테이블 변경 감지 → 자동 재매칭');
       try { runMatch(); } catch(_){}
+    } else if (priceChanged && typeof matchedRows !== 'undefined' && matchedRows && matchedRows.length) {
+      /* 매입가만 바뀐 경우: 페이지를 열어 둔 채 마진테이블을 고쳐도 발주양식 단가·PO 금액이 새 매입가를 쓰도록 */
+      matchedRows.forEach(r => {
+        const k = String(r.orderSku || '').trim().toLowerCase();
+        r.marginPrice = map[k] || null;
+      });
+      if (typeof updateAllPoAmounts === 'function') { try { updateAllPoAmounts(); } catch(_){} }
+      console.log('[po] 마진테이블 매입가 변경 반영');
     }
   } catch (e) {
     console.warn('[po] loadMarginPrices 실패:', e.message);
@@ -1830,6 +1839,8 @@ function getEffectiveQty(r){
   return isNaN(raw)?0:raw;
 }
 async function downloadPO(poNum,btnEl){
+  /* 다운로드 직전에 마진테이블 매입가를 다시 읽어 최신 단가로 만든다 (60초 폴링 사이에 고친 값도 반영) */
+  try { await loadMarginPrices(); } catch(_){}
   if(!matchedRows || !matchedRows.length){ alert('데이터가 없습니다'); return; }
   const rows=matchedRows.filter(r=>(r.poNum||'')===poNum).sort((a,b)=>{
     const na=Number(a.orderSku), nb=Number(b.orderSku);
