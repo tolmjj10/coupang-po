@@ -125,6 +125,54 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .toggle-all-btn { padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
 
+/* ── 입고액 패널 (날짜별 실입고 + 오늘 발주리스트 입고 총액) ── */
+#results > .inb-panel { flex-shrink: 0; }
+.inb-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+.inb-panel[hidden] { display: none; }
+.inb-head { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; padding: 10px 14px 9px; }
+.inb-nav { display: flex; align-items: center; gap: 6px; align-self: center; margin-right: 4px; }
+.inb-nav .ym { font-size: 13.5px; font-weight: 800; color: var(--text); letter-spacing: -0.2px; white-space: nowrap; }
+.inb-nav button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); border-radius: 6px; cursor: pointer; font-size: 11px; line-height: 1; font-family: inherit; }
+.inb-nav button:hover:not(:disabled) { background: var(--accent-light); color: var(--text); }
+.inb-nav button:disabled { opacity: .3; cursor: default; }
+.inb-kpi { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.inb-kpi .k { font-size: 10.5px; color: var(--text-hint); white-space: nowrap; }
+.inb-kpi .v { font-size: 17px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.3px; white-space: nowrap; }
+.inb-kpi .s { font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-kpi.pend .v { color: var(--accent-mid); }
+.inb-kpi.total .v { color: #6b5f47; }
+.inb-op { font-size: 15px; color: var(--text-hint); padding-bottom: 16px; }
+.inb-head .spacer { flex: 1; }
+.inb-toggle { align-self: center; font-size: 11.5px; color: var(--text-muted); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.inb-toggle:hover { background: var(--accent-light); color: var(--text); }
+.inb-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 5px; padding: 0 14px 10px; }
+.inb-days[hidden] { display: none; }
+.inb-day { border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px 5px; background: #fbfaf7; min-width: 0; }
+.inb-day .d { font-size: 10.5px; color: var(--text-hint); white-space: nowrap; }
+.inb-day .d b { font-weight: 700; color: var(--text-muted); }
+.inb-day .a { font-size: 12px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-day.pend { border-style: dashed; border-color: var(--accent); background: var(--surface); }
+.inb-day.pend .a { color: var(--accent-mid); }
+.inb-day.pend .d { color: var(--accent-mid); }
+.inb-empty { padding: 0 14px 10px; font-size: 11.5px; color: var(--text-hint); }
+.inb-tier { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-top: 1px solid var(--border); }
+.inb-tier .lbl { font-size: 11.5px; font-weight: 700; color: #6b5f47; white-space: nowrap; }
+.inb-tier .pills { display: flex; gap: 4px; flex-wrap: wrap; }
+.inb-tier .pill { border: 1px solid var(--border); border-radius: 6px; padding: 2px 7px; font-size: 10.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; background: #fbfaf7; }
+.inb-tier .pill b { color: var(--text); font-weight: 700; margin-right: 4px; }
+.inb-tier .pill.on { background: var(--ok-light); border-color: #86efac; color: var(--ok); }
+.inb-tier .pill.on b { color: var(--ok); }
+.inb-tier .pill.cur { box-shadow: 0 0 0 1.5px var(--ok); }
+.inb-tier .msg { font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-tier .msg em { font-style: normal; font-weight: 700; color: var(--ok); }
+.inb-tier .note { font-size: 10.5px; color: var(--text-hint); white-space: nowrap; }
+.inb-today { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 9px 14px; border-top: 1px solid var(--border); background: var(--accent-light); }
+.inb-today .t { font-size: 12.5px; font-weight: 700; color: #6b5f47; white-space: nowrap; }
+.inb-today .v { font-size: 18px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.3px; white-space: nowrap; }
+.inb-today .s { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-today .due { display: flex; gap: 6px; flex-wrap: wrap; }
+.inb-today .due span { font-size: 11px; color: #6b5f47; background: rgba(255,255,255,0.7); border: 1px solid #e4d9cf; border-radius: 10px; padding: 1px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* ── PO TOOLBAR (프로모션 스타일) ── */
 .po-toolbar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -493,6 +541,8 @@ td { padding: 9px 11px; vertical-align: middle; }
   <!-- RESULTS -->
   <div id="results" style="display:none">
     <div class="stats-bar" id="stats-bar" style="display:none"></div>
+
+    <div class="inb-panel" id="inb-panel" hidden></div>
 
     <div class="po-toolbar" id="po-toolbar">
       <div class="po-tabs" id="po-tabs"></div>
@@ -1242,6 +1292,7 @@ function runMatch(){
   /* ── 발주현황/물류센터 컬럼 자동 탐지 (신규 양식) ── */
   const oStatusCol=oCols.find(c=>norm(c)==='발주현황');
   const oWhCol    =oCols.find(c=>norm(c)==='물류센터');
+  const oSupplyCol=oCols.find(c=>norm(c)==='공급가');
 
   /* ── 필터: 발주현황='거래처확인요청' AND 물류센터='오아 주식회사' (컬럼 있을 때만) ── */
   const _orderRows=orderData.filter(row=>{
@@ -1264,6 +1315,7 @@ function runMatch(){
     const poNum    =oPO?String(row[oPO]||'').trim():'';
     const orderDate=oDate?parseOrderDate(row[oDate]):'';
     const orderPrice=oPriceCol?parseNum(row[oPriceCol]):null;
+    const orderSupply=oSupplyCol?parseNum(row[oSupplyCol]):null;
     const orderStatus   =oStatusCol?String(row[oStatusCol]||'').trim():'';
     const orderWarehouse=oWhCol?String(row[oWhCol]||'').trim():'';
 
@@ -1351,6 +1403,7 @@ function runMatch(){
       transit: transitQty,
       price: masterEntry?.price||0,
       orderPrice: orderPrice,
+      orderSupply: orderSupply,
       marginPrice: marginPriceMap[_mgKey] || (mgEntry?mgEntry.cost:null) || null,
       marginMatched,
       orderStatus, orderWarehouse
@@ -1950,6 +2003,7 @@ function updateAllPoAmounts(){
     el.textContent = cnt+'개';
   });
   checkAllPoComplete();
+  if(typeof inbOnAmountsChanged==='function') inbOnAmountsChanged();
 }
 function checkAndMarkPoComplete(poNum){
   if(!Array.isArray(matchedRows)) return;
@@ -2487,6 +2541,273 @@ async function saveResult(mode){
   });
 })();
 </script>
+<script id="__VOAR_INBOUND_PANEL__">
+/* ═══════════ 입고액 패널: 월 누계 · 날짜별 입고액 · 오늘 발주리스트 입고 총액 ═══════════
+   실입고  = data/sales-sku/<YYYY-MM>.json 의 쿠팡 일별 입고수량(oa_ops.crawl_coupang_daily, 매일 09:40 D-1 갱신)
+             × 단가(VAT 포함: 마진테이블 매입가 → 발주 CSV 매입가 → settlement/unit_prices.json). 2026-11 정산 파일3(Coupang_Stocked_Data_List) 대비
+             일별 수량 100% 일치, 금액 99.88% 일치 확인.
+   입고예정 = 실입고 반영일 이후가 입고예정일인 발주 — 지금 발주리스트(실시간) + /api/inbound-ledger
+             (이전 발주리스트에서 확정해 둔 발주번호별 금액).
+   오늘 입고 총액 = 지금 발주리스트의 발주번호별 금액(헤더에 보이는 금액) 합계. */
+const INB={ months:[], ym:'', cache:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, ledger:{}, sent:{}, timer:null, raf:0,
+            open: (function(){ try{ return localStorage.getItem('inb_days_open')!=='0'; }catch(_){ return true; } })() };
+const INB_WD=['일','월','화','수','목','금','토'];
+
+function inbYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function inbToday(){ return inbYmd(new Date()); }
+function inbMD(s){ const m=String(s||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(parseInt(m[1],10)+'/'+parseInt(m[2],10)):String(s||''); }
+function inbWd(s){ const d=new Date(String(s)+'T00:00:00'); return isNaN(d)?'':INB_WD[d.getDay()]; }
+function inbWon(v){ return '₩'+Math.round(Number(v)||0).toLocaleString(); }
+function inbNum(v){ return Math.round(Number(v)||0).toLocaleString(); }
+/* 발주리스트 날짜: 레포 파일명(PO_SKU_LIST_YYYYMMDDhhmmss) 기준. 없으면 오늘. */
+function inbListDate(){
+  const m=String(window.__VOAR_ORDER_NAME__||'').match(/(20\d{2})(\d{2})(\d{2})/);
+  return m?(m[1]+'-'+m[2]+'-'+m[3]):inbToday();
+}
+/* 실입고 단가(VAT 포함): 마진테이블 매입가 → 오늘 발주 CSV 매입가(전 물류센터·전 상태) → 정산 파일3 단가표(settlement/unit_prices.json) */
+function inbCsvPrices(){
+  if(INB.csv && INB.csvSrc===orderData) return INB.csv;
+  const map={};
+  if(Array.isArray(orderData) && orderData.length){
+    const cols=Object.keys(orderData[0]||{});
+    const cSku=cols.find(c=>norm(c)==='skuid'), cPrice=cols.find(c=>norm(c)==='매입가');
+    if(cSku && cPrice) orderData.forEach(function(r){
+      const k=String(r[cSku]||'').trim(), v=parseNum(r[cPrice]);
+      if(k && v>0) map[k]=v;
+    });
+  }
+  INB.csvSrc=orderData; INB.csv=map;
+  return map;
+}
+function inbPrice(sku){
+  const k=String(sku||'').trim();
+  const m=Number(marginPriceMap[k.toLowerCase()])||0; if(m>0) return m;
+  const c=Number(inbCsvPrices()[k])||0; if(c>0) return c;
+  return Number(INB.unit && INB.unit[k])||0;
+}
+function inbUnit(r){
+  return (r.marginPrice!=null && !isNaN(r.marginPrice) && Number(r.marginPrice)>0) ? Number(r.marginPrice) : (Number(r.price)||0);
+}
+/* 지금 발주리스트 → 발주번호별 {due, amt(VAT 포함), ex(VAT 제외), ce(가전디지털 VAT 제외), n} — computePoAmount 와 같은 단가·수량 기준 */
+function inbLiveByPo(){
+  const by={};
+  if(!Array.isArray(matchedRows)) return by;
+  matchedRows.forEach(function(r){
+    const po=String(r.poNum||'').trim(); if(!po) return;
+    const e=by[po]||(by[po]={due:'',amt:0,ex:0,ce:0,n:0});
+    if(!e.due && r.orderDate) e.due=r.orderDate;
+    const qty=getEffectiveQty(r); if(!qty||qty<=0) return;
+    const a=qty*inbUnit(r);
+    const ratio=(Number(r.orderPrice)>0 && Number(r.orderSupply)>0) ? Number(r.orderSupply)/Number(r.orderPrice) : 1/1.1;
+    e.amt+=a; e.ex+=a*ratio; e.n++;
+    if(INB.ce && INB.ce.has(String(r.orderSku||'').trim())) e.ce+=a*ratio;
+  });
+  return by;
+}
+/* 실입고: 월 JSON의 SKU별 일별 입고수량 × 매입가 */
+function inbActual(ym){
+  const out={days:{}, last:'', miss:0};
+  const j=INB.cache[ym];
+  if(!j || !j.metrics || !Array.isArray(j.metrics.in)) return out;
+  const dates=j.dates||[];
+  j.metrics.in.forEach(function(s){
+    const sku=String(s.id||s.c||'').trim();
+    const cost=inbPrice(sku);
+    const isCe=!!(INB.ce && INB.ce.has(sku));
+    (s.qty||[]).forEach(function(q,i){
+      q=Number(q)||0; if(q<=0) return;
+      const d=dates[i]; if(!d) return;
+      const x=out.days[d]||(out.days[d]={amt:0,ex:0,ce:0,qty:0,miss:0});
+      x.qty+=q;
+      if(cost>0){ x.amt+=q*cost; x.ex+=q*cost/1.1; if(isCe) x.ce+=q*cost/1.1; }
+      else { x.miss+=q; out.miss+=q; }
+      if(d>out.last) out.last=d;
+    });
+  });
+  return out;
+}
+/* 입고예정: 실입고 반영일(last) 이후 입고예정일 + 해당 월 */
+function inbPending(ym, last, live){
+  const days={};
+  function add(due, e){
+    if(!due || !(e.amt>0)) return;
+    if(last && due<=last) return;
+    if(due.slice(0,7)!==ym) return;
+    const x=days[due]||(days[due]={amt:0,ex:0,ce:0,po:0});
+    x.amt+=e.amt; x.ex+=e.ex; x.ce+=e.ce; x.po++;
+  }
+  Object.keys(live).forEach(function(po){ add(live[po].due, live[po]); });
+  Object.keys(INB.ledger).forEach(function(po){ if(!live[po]) add(INB.ledger[po].due, INB.ledger[po]); });
+  return days;
+}
+function inbFetchJson(url){
+  return fetch(url,{cache:'no-cache'}).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; });
+}
+function inbLoadMonth(ym){
+  if(INB.cache[ym]!==undefined) return Promise.resolve(INB.cache[ym]);
+  return inbFetchJson('/data/sales-sku/'+ym+'.json').then(function(j){ INB.cache[ym]=j; return j; });
+}
+function inbSetMonth(ym){
+  INB.ym=ym;
+  inbLoadMonth(ym).then(inbRender);
+  inbRender();
+}
+function inbToggleDays(){
+  INB.open=!INB.open;
+  try{ localStorage.setItem('inb_days_open', INB.open?'1':'0'); }catch(_){}
+  inbRender();
+}
+
+function inbRender(){
+  const el=document.getElementById('inb-panel');
+  if(!el || !INB.ym) return;
+  const ym=INB.ym, today=inbToday(), listDate=inbListDate();
+  const live=inbLiveByPo();
+  const act=inbActual(ym);
+  const pend=inbPending(ym, act.last, live);
+
+  let aAmt=0,aEx=0,aCe=0, pAmt=0,pEx=0,pCe=0,pPo=0;
+  Object.values(act.days).forEach(function(x){ aAmt+=x.amt; aEx+=x.ex; aCe+=x.ce; });
+  Object.values(pend).forEach(function(x){ pAmt+=x.amt; pEx+=x.ex; pCe+=x.ce; pPo+=x.po; });
+
+  const [yy,mm]=ym.split('-');
+  const idx=INB.months.indexOf(ym);
+  const loaded=INB.cache[ym]!==undefined;
+  const lastTxt=act.last ? (inbMD(act.last)+'까지 반영') : (loaded?'실입고 데이터 없음':'불러오는 중…');
+  const missTxt=act.miss>0 ? ` · 단가 없는 ${act.miss.toLocaleString()}개 제외` : '';
+
+  let h='<div class="inb-head">';
+  h+=`<div class="inb-nav"><button type="button" onclick="inbSetMonth(INB.months[${idx-1}])" ${idx>0?'':'disabled'} aria-label="이전 달">◀</button>`
+    +`<span class="ym">${yy}년 ${parseInt(mm,10)}월 입고액</span>`
+    +`<button type="button" onclick="inbSetMonth(INB.months[${idx+1}])" ${idx>=0&&idx<INB.months.length-1?'':'disabled'} aria-label="다음 달">▶</button></div>`;
+  h+=`<div class="inb-kpi"><span class="k">실입고 누계 · ${lastTxt}</span><span class="v">${inbWon(aAmt)}</span><span class="s">VAT 제외 ${inbWon(aEx)}${missTxt}</span></div>`;
+  if(pAmt>0){
+    h+=`<span class="inb-op">+</span><div class="inb-kpi pend"><span class="k">입고예정 · 발주 ${pPo}건</span><span class="v">${inbWon(pAmt)}</span><span class="s">VAT 제외 ${inbWon(pEx)}</span></div>`;
+    h+=`<span class="inb-op">=</span><div class="inb-kpi total"><span class="k">이번 달 예상</span><span class="v">${inbWon(aAmt+pAmt)}</span><span class="s">VAT 제외 ${inbWon(aEx+pEx)}</span></div>`;
+  }
+  h+=`<div class="inb-kpi"><span class="k">가전디지털 · VAT 제외${pAmt>0?' · 예정 포함':''}</span><span class="v" style="font-size:15px">${inbWon(aCe+pCe)}</span><span class="s">성장장려금 매입액 기준 카테고리</span></div>`;
+  h+=`<span class="spacer"></span><button type="button" class="inb-toggle" onclick="inbToggleDays()">날짜별 ${INB.open?'접기 ▲':'보기 ▼'}</button>`;
+  h+='</div>';
+
+  /* 날짜별 칩: 실입고(입고 있는 날) + 입고예정(점선) */
+  const keys=Array.from(new Set(Object.keys(act.days).concat(Object.keys(pend)))).sort();
+  if(INB.open){
+    if(keys.length){
+      h+='<div class="inb-days">';
+      keys.forEach(function(d){
+        const a=act.days[d], p=pend[d];
+        if(a){
+          const tip=`${d} 실입고\n수량 ${a.qty.toLocaleString()}개\nVAT 포함 ${inbWon(a.amt)}\nVAT 제외 ${inbWon(a.ex)}\n가전디지털(VAT 제외) ${inbWon(a.ce)}`+(a.miss?`\n단가 없는 수량 ${a.miss}개 제외`:'');
+          h+=`<div class="inb-day" title="${escHtml(tip)}"><div class="d"><b>${inbMD(d)}</b> ${inbWd(d)}</div><div class="a">${inbNum(a.amt)}</div></div>`;
+        }
+        if(p){
+          const tip=`${d} 입고예정 (발주 ${p.po}건)\nVAT 포함 ${inbWon(p.amt)}\nVAT 제외 ${inbWon(p.ex)}\n가전디지털(VAT 제외) ${inbWon(p.ce)}`;
+          h+=`<div class="inb-day pend" title="${escHtml(tip)}"><div class="d"><b>${inbMD(d)}</b> ${inbWd(d)} 예정</div><div class="a">${inbNum(p.amt)}</div></div>`;
+        }
+      });
+      h+='</div>';
+    } else {
+      h+=`<div class="inb-empty">${loaded?'이 달 입고 내역이 아직 없습니다.':'불러오는 중…'}</div>`;
+    }
+  }
+
+  /* 성장장려금 구간 (계약 구간이 있는 달만: 2027-01~) */
+  const lows=INB.tiers && INB.tiers.tiers && INB.tiers.tiers[ym];
+  if(Array.isArray(lows) && lows.length){
+    const rates=INB.tiers.rates||[1,1.5,2,2.5,3];
+    const val=aCe+pCe;
+    let hit=-1; lows.forEach(function(lo,i){ if(val>lo) hit=i; });
+    h+='<div class="inb-tier"><span class="lbl">성장장려금 구간</span><div class="pills">';
+    lows.forEach(function(lo,i){
+      h+=`<span class="pill${i<=hit?' on':''}${i===hit?' cur':''}"><b>${i+1}구간 ${rates[i]}%</b>${inbNum(lo)}</span>`;
+    });
+    h+='</div>';
+    const exp=hit>=0 ? Math.round(val*rates[hit]/100) : 0;
+    h+=`<span class="msg">${hit>=0?`<em>${hit+1}구간 ${rates[hit]}%</em> · 예상 ${inbWon(exp)}`:'1구간 미달'}`
+      +`${hit<lows.length-1?` · ${hit+2}구간까지 ${inbWon(lows[hit+1]-val)}`:' · 최고 구간'}</span>`;
+    h+='<span class="note">가전디지털 매입액(VAT 제외) 기준 · 반출 미차감</span></div>';
+  }
+
+  /* 오늘 입고 총액 = 지금 발주리스트 합계 */
+  let tAmt=0,tEx=0,tPo=0; const byDue={};
+  Object.keys(live).forEach(function(po){
+    const e=live[po]; if(!(e.amt>0)) return;
+    tAmt+=e.amt; tEx+=e.ex; tPo++;
+    const k=e.due||'-'; byDue[k]=(byDue[k]||0)+e.amt;
+  });
+  const isToday=(listDate===today);
+  const tLabel=isToday ? `오늘(${inbMD(today)}) 입고 총액` : `발주리스트(${inbMD(listDate)}) 입고 총액`;
+  h+=`<div class="inb-today"><span class="t">${tLabel}</span><span class="v">${inbWon(tAmt)}</span>`
+    +`<span class="s">발주 ${tPo}건 · VAT 제외 ${inbWon(tEx)}</span><span class="due">`;
+  Object.keys(byDue).sort().forEach(function(d){
+    h+=`<span>입고예정 ${d==='-'?'미정':inbMD(d)} ${inbWon(byDue[d])}</span>`;
+  });
+  h+='</span></div>';
+
+  el.innerHTML=h;
+  el.hidden=false;
+}
+
+/* updateAllPoAmounts / 공유상태 적용 뒤 호출: 화면 갱신 + 원장 기록 예약 */
+function inbOnAmountsChanged(){
+  if(INB.raf) cancelAnimationFrame(INB.raf);
+  INB.raf=requestAnimationFrame(function(){ INB.raf=0; inbRender(); });
+  inbScheduleLedger();
+}
+function inbSig(e){ return [e.d,e.due,Math.round(e.amt),Math.round(e.ex),Math.round(e.ce),e.n].join('|'); }
+function inbScheduleLedger(){
+  /* 레포에서 자동 로드한 발주리스트 + 공유 입고수량 적용이 끝난 뒤에만 기록 (로컬 수동 업로드·초기 기본값 기록 방지) */
+  if(!window.__VOAR_ORDER_NAME__ || !window.__VOAR_STATE_READY__) return;
+  clearTimeout(INB.timer);
+  INB.timer=setTimeout(inbPostLedger, 4000);
+}
+function inbPostLedger(){
+  const live=inbLiveByPo(), d=inbListDate(), at=Date.now(), entries={};
+  Object.keys(live).forEach(function(po){
+    const e=live[po];
+    const rec={d:d, due:e.due||'', amt:Math.round(e.amt), ex:Math.round(e.ex), ce:Math.round(e.ce), n:e.n};
+    const sig=inbSig(rec);
+    if(INB.sent[po]===sig) return;
+    entries[po]=Object.assign(rec,{at:at});
+  });
+  const pos=Object.keys(entries);
+  if(!pos.length) return;
+  fetch('/api/inbound-ledger',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entries:entries})})
+    .then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      pos.forEach(function(po){ INB.sent[po]=inbSig(entries[po]); INB.ledger[po]=entries[po]; });
+    })
+    .catch(function(e){ console.warn('[inb] ledger save failed:', e.message); });
+}
+
+function inbInit(){
+  const cur=inbToday().slice(0,7);
+  INB.ym=cur;
+  Promise.all([
+    inbFetchJson('/data/sales-sku/index.json'),
+    inbFetchJson('/settlement/ce_skus.json'),
+    inbFetchJson('/settlement/growth_tiers.json'),
+    inbFetchJson('/api/inbound-ledger'),
+    inbFetchJson('/settlement/unit_prices.json'),
+    inbLoadMonth(cur)
+  ]).then(function(res){
+    const idx=res[0], ce=res[1], tiers=res[2], led=res[3], up=res[4];
+    INB.unit=(up && up.prices) ? up.prices : {};
+    const ms=new Set((idx && Array.isArray(idx.months)) ? idx.months : []);
+    ms.add(cur);
+    INB.months=Array.from(ms).sort();
+    INB.ce=new Set(Array.isArray(ce) ? ce.map(String) : []);
+    INB.tiers=tiers;
+    INB.ledger=(led && led.entries) ? led.entries : {};
+    Object.keys(INB.ledger).forEach(function(po){ INB.sent[po]=inbSig(INB.ledger[po]); });
+    inbRender();
+  });
+  /* 마진테이블 매입가는 비동기·60초 주기로 갱신되므로 잠시 뒤 한 번 더 그린다 */
+  setTimeout(inbRender, 2500);
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', inbInit); else inbInit();
+</script>
+
 <script id="__VOAR_AUTOLOAD__">
 window.__VOAR_REPO__={owner:"tolmjj10",repo:"coupang-po",branch:"main",dir:"data",salesDir:"data/daily"};
 (function(){
@@ -2703,6 +3024,7 @@ window.__VOAR_REPO__={owner:"tolmjj10",repo:"coupang-po",branch:"main",dir:"data
 
       window.__VOAR_FINGERPRINT__=makeFingerprint(picks);
       window.__VOAR_ORDER_SHA__=picks.order?picks.order.sha:'';
+      window.__VOAR_ORDER_NAME__=picks.order?picks.order.name:'';
       console.log('[VOAR] fingerprint:', window.__VOAR_FINGERPRINT__, 'orderSha:', window.__VOAR_ORDER_SHA__);
 
       var jobs=[];
@@ -2784,6 +3106,8 @@ window.__VOAR_REPO__={owner:"tolmjj10",repo:"coupang-po",branch:"main",dir:"data
               window.applySharedState(saved);
               console.log('[VOAR] shared state applied');
             }
+            window.__VOAR_STATE_READY__=true;
+            if(typeof inbOnAmountsChanged==='function') inbOnAmountsChanged();
           });
         }, 200);
       });
