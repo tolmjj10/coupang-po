@@ -9,6 +9,9 @@
  *  - 새 margin.html(client:'margin-v2')은 편집할 때 직접 날짜를 적고 원가(NEW)→원가로 넘긴다.
  *  - 값이 그대로인데 날짜가 빠진 행(날짜 기능 전에 연 탭, xlsx 초기화 등)은 이전 날짜를 이어 붙인다.
  *  - 날짜 기능 전에 연 탭이 원가(NEW)를 고치면 서버가 대신 날짜를 적고 이전 값을 원가로 넘긴다.
+ *
+ * ERP 원가 동기화(scripts/sync_erp_cost.py, client:'erp-sync')가 바꾼 행은 originNSrc:'erp'.
+ * 동기화 전에 열어 둔 탭이 저장하면서 옛 원가(NEW)로 되돌리지 않게, 그런 저장은 동기화 값을 유지한다.
  */
 import { logChange } from './_changelog.js';
 
@@ -48,7 +51,7 @@ export function stampOriginDates(prevData, data, today = todayKST()) {
   const rows = Array.isArray(data) ? data : data?.rows;
   const prevRows = Array.isArray(prevData) ? prevData : prevData?.rows;
   if (!Array.isArray(rows) || !Array.isArray(prevRows)) return;
-  const fromNewClient = !Array.isArray(data) && data?.client === 'margin-v2';
+  const fromNewClient = !Array.isArray(data) && (data?.client === 'margin-v2' || data?.client === 'erp-sync');
   const prevMap = new Map(), dup = new Set();
   for (const p of prevRows) {
     const k = rowKey(p);
@@ -61,9 +64,21 @@ export function stampOriginDates(prevData, data, today = todayKST()) {
     if (!k || dup.has(k)) continue;
     const p = prevMap.get(k);
     if (!p) continue;
+    // 동기화 전 상태 그대로인 탭: 원가(NEW)=동기화 전 값(지금 원가), 날짜도 동기화 전 날짜 → 동기화 값 유지
+    if (p.originNSrc === 'erp' && r.originNSrc !== 'erp' && !sameNum(r.originN, p.originN)
+        && sameNum(r.originN, p.origin) && (r.originNDate ?? null) === (p.originDate ?? null)) {
+      r.origin = p.origin;
+      r.originN = p.originN;
+      r.originNDate = p.originNDate;
+      r.originNSrc = 'erp';
+      if (p.originDate) r.originDate = p.originDate; else delete r.originDate;
+      continue;
+    }
     if (sameNum(r.originN, p.originN)) {
       if (r.originNDate == null && p.originNDate) r.originNDate = p.originNDate;
+      if (r.originNSrc == null && p.originNSrc) r.originNSrc = p.originNSrc;
     } else if (!fromNewClient) {
+      delete r.originNSrc;
       if (r.originN == null || r.originN === '') {
         delete r.originNDate;
       } else {
