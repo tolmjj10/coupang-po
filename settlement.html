@@ -359,43 +359,70 @@
   .year-toggle .ytab.has-data { color: var(--text); }
   .year-toggle .ytab.active { background: var(--text); color: #fff; border-color: var(--text); }
 
-  /* 성장장려금 탭 */
+  /* 성장장려금 구간 탭 (계약 구간표) */
   .growth-view {
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
     padding: 14px 18px 16px; margin-bottom: 12px;
   }
   .growth-view .gv-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
   .growth-view .gv-title { font-size: 15px; font-weight: 700; }
-  .growth-view .gv-total { font-size: 13px; color: var(--text-hint); }
+  .growth-view .gv-title .gv-src { font-size: 11px; font-weight: 500; color: var(--text-hint); margin-left: 6px; }
+  .growth-view .gv-total { font-size: 12.5px; color: var(--text-hint); }
   .growth-view .gv-total strong { font-size: 16px; color: var(--deduct); font-weight: 800; margin-left: 6px; }
-  .growth-view .gv-desc { font-size: 11.5px; color: var(--text-hint); margin-bottom: 12px; line-height: 1.5; }
-  table.growth { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .growth-view .gv-total .gv-n { margin-left: 8px; font-size: 11.5px; }
+  .growth-view .gv-desc { font-size: 11.5px; color: var(--text-hint); margin-bottom: 12px; line-height: 1.55; }
+  .growth-view .gv-scroll { overflow-x: auto; }
+  table.growth { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   table.growth th {
     background: #faf7f3; font-weight: 700; font-size: 11px; color: var(--text-hint);
-    padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right;
+    padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; vertical-align: bottom;
   }
+  table.growth th small { display: block; font-weight: 500; font-size: 10px; opacity: .85; margin-top: 1px; }
+  table.growth th.tier { color: var(--deduct); }
   table.growth th.left, table.growth td.left { text-align: left; }
-  table.growth td { padding: 5px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  table.growth td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
   table.growth td.ref { color: var(--text-hint); }
-  table.growth tr.sum td { font-weight: 700; background: #fdfbf9; border-top: 1px solid var(--border-strong); border-bottom: none; padding: 8px 10px; }
-  table.growth tr.sum td.amt { color: var(--deduct); }
+  table.growth td.tier { color: var(--text); }
+  table.growth td.tier.hit { background: #f3ecf8; color: var(--deduct); font-weight: 800; box-shadow: inset 0 0 0 1px #dccfe6; }
+  table.growth td.ach, table.growth td.amt { color: var(--deduct); font-weight: 700; }
+  table.growth .miss { color: var(--text-hint); font-weight: 600; }
   table.growth .gm-link {
     font: inherit; font-weight: 700; color: var(--text); background: none; border: none; padding: 0; cursor: pointer;
   }
   table.growth .gm-link:hover { color: var(--deduct); text-decoration: underline; }
   table.growth .gm-link .arr { font-size: 11px; color: var(--text-hint); margin-left: 3px; }
-  table.growth input {
-    padding: 5px 8px; font-size: 13px; font-family: inherit; text-align: right;
-    border: 1px solid var(--border-strong); border-radius: 6px; background: #fdfbf9;
+  .g-edge {
+    display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; vertical-align: 1px;
+    background: #fbefe2; color: #b06a2c; cursor: help;
   }
-  table.growth input:focus { outline: none; border-color: var(--deduct); }
-  table.growth input.g-rate { width: 64px; }
-  table.growth input.g-amt { width: 150px; }
-  table.growth .pct { color: var(--text-hint); margin-left: 3px; font-size: 12px; }
-  /* 상계처리 › 성장장려금 칸 — 2027~ 성장장려금 탭 연동 */
-  .deduct-panel .dp-cell input.linked { background: #faf7fc; border-color: #dccfe6; color: var(--deduct); font-weight: 700; cursor: pointer; }
-  .deduct-panel .dp-cell label .g-link { color: var(--deduct); cursor: pointer; font-weight: 600; }
-  .deduct-panel .dp-cell label .g-link:hover { text-decoration: underline; }
+
+  /* 월 화면: 성장장려금 구간 스트립 (상계처리 아래, 상계·순수익과 별개) */
+  .growth-strip {
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--deduct);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
+  }
+  .growth-strip .gs-title { font-size: 12px; font-weight: 700; color: var(--deduct); display: flex; flex-direction: column; gap: 1px; min-width: 150px; }
+  .growth-strip .gs-title small { font-size: 10.5px; font-weight: 500; color: var(--text-hint); }
+  .growth-strip .gs-bar { display: flex; gap: 3px; width: 240px; }
+  .growth-strip .gs-seg {
+    flex: 1; height: 22px; border-radius: 5px; background: #f1ecf5; color: var(--text-hint);
+    font-size: 10.5px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  }
+  .growth-strip .gs-seg.on { background: #d9c8e6; color: #fff; }
+  .growth-strip .gs-seg.cur { background: var(--deduct); color: #fff; }
+  .growth-strip .gs-kpis { display: flex; gap: 22px; flex: 1; flex-wrap: wrap; }
+  .growth-strip .gs-kpi { display: flex; flex-direction: column; gap: 2px; }
+  .growth-strip .gs-kpi label { font-size: 10.5px; font-weight: 600; color: var(--text-hint); }
+  .growth-strip .gs-kpi label small { font-weight: 500; margin-left: 3px; }
+  .growth-strip .gs-kpi b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .growth-strip .gs-kpi b.exp { color: var(--deduct); }
+  .growth-strip .gs-kpi b.muted { font-size: 12px; font-weight: 500; color: var(--text-hint); }
+  .growth-strip .gs-more {
+    padding: 5px 10px; font-size: 11.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+    background: #faf7fc; color: var(--deduct); border: 1px solid #dccfe6; border-radius: 7px;
+  }
+  .growth-strip .gs-more:hover { border-color: var(--deduct); }
 
   /* 상계처리 패널 */
   .deduct-panel {
@@ -462,7 +489,7 @@
     <input type="file" id="batch-maps-input" webkitdirectory directory multiple style="display:none">
   </div>
 
-  <!-- 성장장려금 탭 (2027~): 월별 적용 구간·금액 입력 → 해당 월 상계처리 › 성장장려금으로 반영 -->
+  <!-- 성장장려금 구간 탭 (2027~): 계약 구간표(settlement/growth_tiers.json) + 월별 매입액 달성 구간. 상계처리와 별개 -->
   <div class="growth-view" id="growth-view" hidden></div>
 
   <div id="month-content">
@@ -515,7 +542,7 @@
       <span class="dp-src">공제금액계정 › 지급처리결과 · 상계금액</span>
     </div>
     <div class="dp-grid">
-      <div class="dp-cell"><label id="dp-growth-label">성장장려금</label><input type="text" data-k="growth" inputmode="numeric" placeholder="0"></div>
+      <div class="dp-cell"><label>성장장려금</label><input type="text" data-k="growth" inputmode="numeric" placeholder="0"></div>
       <div class="dp-cell"><label>프리미엄 데이터 <small>(½ 적용된 값 · 고정)</small><small id="csvs-note" style="color:var(--neg); margin-left:4px; display:none;">· CSVS 포함</small></label><input type="text" data-k="premium" inputmode="numeric" placeholder="0" readonly title="deductions.json 기준 고정값 (UI 수정 불가)" style="background:#f5f5f5;cursor:not-allowed;"></div>
       <div class="dp-cell"><label>DA <small>Display AD &amp; Rocket Insight</small></label><input type="text" data-k="da" inputmode="numeric" placeholder="0"></div>
       <div class="dp-cell"><label>쿠팡 체험단</label><input type="text" data-k="trial" inputmode="numeric" placeholder="0"></div>
@@ -528,6 +555,8 @@
     </div>
     <div class="dp-final" id="dp-final" hidden></div>
   </div>
+
+  <div class="growth-strip" id="growth-strip" hidden></div>
 
   <div class="result-box" id="result">
     <div class="empty">
@@ -2165,7 +2194,6 @@ function renderBrands(allEntries, hasSales) {
   total.awd = awardsTotal;
   // 상계 breakdown (4그룹): 성장장려금 / 프리미엄 데이터 / 체험단 / DA(DA+어워즈+PPIR)
   total.dGrowth  = deductD ? (deductD.growth  || 0) : 0;
-  total.dGrowthRate = (deductD && activeMonth !== 'ALL') ? (deductD.growthRate || '') : '';  // 2027~ 성장장려금 탭 구간(%)
   total.dPremium = deductD ? (deductD.premium || 0) : 0;
   total.dTrial   = deductD ? (deductD.trial   || 0) : 0;
   total.dDA      = deductD ? ((deductD.da||0) + (deductD.awards||0) + (deductD.ppir||0)) : 0;
@@ -2225,7 +2253,7 @@ function renderBrands(allEntries, hasSales) {
             if ((a.dPpir||0)   > 0) daExtras.push('PPIR');
             const daLabel = '· DA' + (daExtras.length === 1 ? ` (${daExtras[0]} 포함)` : daExtras.length === 2 ? ` (${daExtras.join('+')})` : '');
             return `<span class="b-k">상계</span><span class="b-v" style="color:var(--deduct);font-weight:600;">-${fmtWon(a.deduct)}</span>`
-              + row('· 성장장려금' + (a.dGrowthRate ? ` (${esc(a.dGrowthRate)}% 구간)` : ''), a.dGrowth)
+              + row('· 성장장려금', a.dGrowth)
               + row('· 프리미엄 데이터', a.dPremium)
               + row('· 체험단', a.dTrial)
               + row(daLabel, a.dDA);
@@ -2574,17 +2602,14 @@ window.addEventListener('drop',     e => { if (!e.target.closest('.drop')) e.pre
 const MONTHS_LS = 'settle_months_v1';
 let activeMonth = null;  // null=기본(단일 업로드 모드), 'YYYY-MM', 'ALL'(= activeYear 전체)
 let activeYear = null;   // 연도 대토글 — 월 탭/전체 합산 범위. activeMonth와 별개로 유지
-let viewMode = 'month';  // 'month' | 'growth'(성장장려금 탭). growth 화면에서도 activeMonth는 그대로 둠
+let viewMode = 'month';  // 'month' | 'growth'(성장장려금 구간 탭). growth 화면에서도 activeMonth는 그대로 둠
 const FIRST_YEAR = 2026;
-const GROWTH_TAB_FROM = 2027;  // 성장장려금 탭은 2027년부터 (연도별 구간 계약)
-const DEDUCT_ZERO = () => ({ growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 });
+const GROWTH_TAB_FROM = 2027;  // 성장장려금 구간 탭은 2027년부터 (부록A 구간 계약)
 
 const ymOf = (y, m) => `${y}-${String(m).padStart(2,'0')}`;
 const yearOfYm = ym => (/^\d{4}-\d{2}$/.test(String(ym || '')) ? Number(String(ym).slice(0, 4)) : null);
 function inActiveYear(ym) { return !activeYear || String(ym || '').startsWith(activeYear + '-'); }
 const hasGrowthTab = y => Number(y) >= GROWTH_TAB_FROM;
-// 해당 월의 성장장려금이 성장장려금 탭에서 관리되는지 (2027~ 개별 월)
-const isGrowthLinkedMonth = ym => !!yearOfYm(ym) && hasGrowthTab(yearOfYm(ym));
 // 파일 데이터가 있는 월만 '데이터 있음' 표시 (성장장려금만 입력된 월은 점 표시 안 함)
 const hasFileData = e => !!(e && (e.cpc || e.coupon || e.sales));
 function monthsOfYear(y) { return Array.from({ length: 12 }, (_, i) => ymOf(y, i + 1)); }
@@ -2754,8 +2779,7 @@ function renderMonthTabs() {
   }).join('');
   let growthTab = '';
   if (hasGrowthTab(y)) {
-    const gHas = months.some(m => store[m] && store[m].deductions && Number(store[m].deductions.growth) > 0);
-    growthTab = `<button class="mtab growth ${isGrowth ? 'active' : ''}${gHas ? ' has-data' : ''}" data-m="GROWTH" title="${y}년 월별 성장장려금 구간·금액 입력 → 각 월 상계처리에 반영">성장장려금</button>`;
+    growthTab = `<button class="mtab growth ${isGrowth ? 'active' : ''}" data-m="GROWTH" title="${y}년 계약 성장장려금 구간표 (부록A 첨부2) · 월별 매입액 달성 구간">성장장려금 구간</button>`;
   }
   const allHas = months.some(m => hasFileData(store[m]));
   const allCls = (!isGrowth && activeMonth === 'ALL' ? 'active' : '') + (allHas ? ' has-data' : '');
@@ -2765,6 +2789,7 @@ function renderMonthTabs() {
     '<button class="batch-btn" id="batch-maps-btn" title="폴더 선택 → 파일 1~5 전부 자동 분류/파싱 (파일명 패턴으로 월 매칭). dailySettlement*.xlsx, coupon_*.xls, Coupang_Stocked_Data_List*.xlsx, 매출성장광고보고서*.xlsx, *일간종합성과지표*.csv / *SALES_ANALYSIS*.csv">📁 전체 파일 일괄 처리</button>' +
     '<input type="file" id="batch-maps-input" webkitdirectory directory multiple style="display:none">';
   bar.querySelectorAll('.mtab').forEach(b => b.addEventListener('click', () => switchMonth(b.dataset.m)));
+  renderGrowthStrip();
   document.getElementById('batch-maps-btn').addEventListener('click', () => document.getElementById('batch-maps-input').click());
   document.getElementById('batch-maps-input').addEventListener('change', onBatchMaps);
 }
@@ -3117,26 +3142,10 @@ function renderDeductPanel() {
   if (label) {
     label.textContent = activeMonth ? (isAll ? `· ${activeYear || ''} 전체 합산 (읽기전용)` : `· ${activeMonth}`) : '· 월 탭을 선택하세요';
   }
-  // 2027~: 성장장려금은 '성장장려금' 탭이 단일 입력처 → 여기선 읽기전용 표시 + 구간 배지 + 탭 바로가기
-  const growthLinked = !isAll && isGrowthLinkedMonth(activeMonth);
-  const gLabel = document.getElementById('dp-growth-label');
-  if (gLabel) {
-    const rate = growthLinked && d && d.growthRate ? `${esc(d.growthRate)}% 구간 · ` : '';
-    gLabel.innerHTML = growthLinked
-      ? `성장장려금 <small class="g-link" title="성장장려금 탭에서 입력">${rate}성장장려금 탭 ↗</small>`
-      : '성장장려금';
-    const gl = gLabel.querySelector('.g-link');
-    if (gl) gl.addEventListener('click', () => switchMonth('GROWTH'));
-  }
   inputs.forEach(inp => {
     const k = inp.dataset.k;
     inp.value = d ? fmtInput(d[k]||0) : '';
     inp.disabled = !activeMonth || isAll;
-    if (k === 'growth') {
-      inp.readOnly = growthLinked;
-      inp.classList.toggle('linked', growthLinked);
-      inp.title = growthLinked ? '성장장려금 탭에서 입력한 값 (클릭 → 성장장려금 탭)' : '';
-    }
   });
   sumEl.textContent = d ? fmtWon(calcDeductSum(d)) : '—';
   // CSVS 안내: 2·3·4·5월에만 표시
@@ -3150,7 +3159,7 @@ function renderDeductPanel() {
 function onDeductInput(e) {
   if (!activeMonth || activeMonth === 'ALL') return;
   const inp = e.target;
-  if (inp.readOnly) return;  // 프리미엄(고정) · 2027~ 성장장려금(탭 연동)
+  if (inp.readOnly) return;  // 프리미엄(고정)
   const raw = parseWon(inp.value);
   inp.value = fmtInput(raw);
   const store = monthsStore();
@@ -3167,9 +3176,6 @@ function onDeductInput(e) {
 document.querySelectorAll('#deduct-panel input[data-k]').forEach(inp => {
   inp.addEventListener('input', onDeductInput);
   inp.addEventListener('blur', e => { e.target.value = fmtInput(parseWon(e.target.value)); });
-  if (inp.dataset.k === 'growth') {
-    inp.addEventListener('click', () => { if (inp.classList.contains('linked')) switchMonth('GROWTH'); });
-  }
 });
 
 // 월 순수익 요약: 오아+보아르만 집계하고 상계처리 차감
@@ -3221,108 +3227,164 @@ function applyDeductionsToSummary() {
     <div class="dp-final-v ${finalProfit<0?'neg':'ok'}">${label} ${fmtWon(finalProfit)}</div>`;
 }
 
-/* ═══════════════════════ 성장장려금 탭 (2027~) ═══════════════════════
- * 월별 적용 구간(%)·성장장려금(원) 입력 → store[ym].deductions.growth / growthRate 에 저장.
- * 상계 합계·합계 카드 순수익이 같은 필드를 그대로 쓰므로 별도 동기화 불필요 (KV 공유도 기존 경로).
- * 실입고 매입액(파일 3)은 참고용 — 2026년 실적 기준 성장장려금 ÷ 실입고 = 1.0~2.3%로 들쭉날쭉해서
- * 자동 계산하지 않고 쿠팡 통보 금액을 그대로 입력받는다. */
-function growthBuyOf(entry) {
-  const s = entry && entry.sales;
-  if (!s) return 0;
-  let t = 0;
-  for (const v of Object.values(s)) t += Number(v && v.gmvCogs) || 0;
-  return Math.round(t);
-}
-const growthEffText = (amt, buy) => (amt > 0 && buy > 0) ? (amt / buy * 100).toFixed(2) + '%' : '—';
+/* ═══════════════════════ 성장장려금 구간 (2027~, 상품공급계약 부록A) ═══════════════════════
+ * 계약 구간표: /settlement/growth_tiers.json (PDF 첨부2 p.16~18에서 추출·검증. 조건 변경 시 json 수정)
+ * 매입액 = 해당월 실입고 + 반출(음수) — 파일 3, 공급가액 VAT 제외 — 중 적용 카테고리(가전디지털 = ceSkuSet)
+ *   → 2026 동월 실측값이 계약 기준액(1구간 하한 ÷ 1.01)과 ±0.9% 이내로 일치 (2026-12-17 검증)
+ * 매입액이 구간 하한을 '초과'하면 그 구간 수취율 × 총 매입액 = 예상 성장장려금 (익월 상계).
+ * 상계처리 › 성장장려금(수기 입력 = 실제 상계액)과는 별개 — 순수익·상계 합계에 반영하지 않는다. */
+let growthTiers = null;   // { rates: [1,1.5,2,2.5,3], tiers: { 'YYYY-MM': [1구간 하한, …, 5구간 하한] } }
+const GROWTH_EDGE_PCT = 1;  // 실측 오차 ±0.9% → 구간 경계 ±1% 이내면 '경계' 표시 (쿠팡 집계로 구간이 바뀔 수 있음)
 
-function saveGrowthField(ym, key, val) {
-  const store = monthsStore();
-  const entry = store[ym] || (store[ym] = {});
-  entry.deductions = entry.deductions || DEDUCT_ZERO();
-  if (key === 'growthRate') {
-    if (val === '') delete entry.deductions.growthRate;
-    else entry.deductions.growthRate = val;
-  } else {
-    entry.deductions.growth = val;
+async function loadGrowthTiers() {
+  try {
+    const res = await fetch('/settlement/growth_tiers.json', { cache: 'no-cache' });
+    if (res.ok) growthTiers = await res.json();
+  } catch (e) { console.warn('growth_tiers.json 로드 실패:', e); }
+}
+const growthLowsOf = ym => (growthTiers && growthTiers.tiers && growthTiers.tiers[ym]) || null;
+const growthRates = () => (growthTiers && growthTiers.rates) || [1, 1.5, 2, 2.5, 3];
+
+// 적용 카테고리 매입액 (실입고 + 반출). 파일 3 없으면 null
+function growthPurchaseOf(ym) {
+  const e = monthsStore()[ym];
+  if (!e || !e.sales) return null;
+  let amt = 0;
+  for (const part of [e.sales, e.returns || {}]) {
+    for (const [sku, v] of Object.entries(part)) {
+      if (ceSkuSet.has(String(sku))) amt += Number(v && v.gmvCogs) || 0;
+    }
   }
-  saveMonthsStore(store);
+  return Math.round(amt);
 }
 
-function updateGrowthTotals() {
-  const box = document.getElementById('growth-view');
-  if (!box) return;
-  const store = monthsStore();
-  let sum = 0, effAmt = 0, effBuy = 0, buyAll = 0;
-  for (const ym of monthsOfYear(activeYear)) {
-    const e = store[ym] || {};
-    const amt = Number(e.deductions && e.deductions.growth) || 0;
-    const buy = growthBuyOf(e);
-    sum += amt; buyAll += buy;
-    if (amt > 0 && buy > 0) { effAmt += amt; effBuy += buy; }
-    const tr = box.querySelector(`tr[data-ym="${ym}"] .eff`);
-    if (tr) tr.textContent = growthEffText(amt, buy);
-  }
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  set('gv-sum', fmtWon(sum));
-  set('gv-sum2', fmtWon(sum));
-  set('gv-buy', buyAll ? fmtWon(buyAll) : '—');
-  set('gv-eff', growthEffText(effAmt, effBuy));
+// 매입액 → 달성 구간 / 예상 성장장려금 / 다음 구간까지
+function growthTierOf(ym, amt) {
+  const lows = growthLowsOf(ym);
+  if (!lows || amt == null) return null;
+  const rates = growthRates();
+  let idx = 0;   // 0 = 1구간 미달
+  lows.forEach((b, k) => { if (amt > b) idx = k + 1; });
+  const rate = idx ? rates[idx - 1] : 0;
+  const next = idx < lows.length ? lows[idx] : null;
+  return {
+    idx, rate, next,
+    expected: Math.round(amt * rate / 100),
+    gap: next != null ? next - amt : null,
+    edge: lows.some(b => Math.abs(amt - b) / b * 100 <= GROWTH_EDGE_PCT),
+  };
 }
+const growthEdgeBadge = '<span class="g-edge" title="구간 경계 ±1% 이내 — 쿠팡 집계 매입액과의 차이(실측 ±0.9%)로 구간이 바뀔 수 있음">경계</span>';
 
+// 성장장려금 구간 탭: 월 × 5구간 계약표 + 실적(매입액·달성 구간·예상 금액)
 function renderGrowthView() {
   const box = document.getElementById('growth-view');
   if (!box) return;
   const y = activeYear;
-  const store = monthsStore();
-  const rows = monthsOfYear(y).map(ym => {
-    const e = store[ym] || {};
-    const d = e.deductions || {};
-    return { ym, amt: Number(d.growth) || 0, rate: d.growthRate != null ? String(d.growthRate) : '', buy: growthBuyOf(e) };
-  });
+  const months = monthsOfYear(y).filter(growthLowsOf);
+  if (!months.length) {
+    box.innerHTML = `<div class="gv-head"><div class="gv-title">${y} 성장장려금 구간</div></div>
+      <div class="gv-desc">${y}년 계약 구간표가 없습니다 — settlement/growth_tiers.json 에 추가하세요.</div>`;
+    return;
+  }
+  const rates = growthRates();
+  const first = growthLowsOf(months[0]);
+  const ups = first.map(b => Math.round((b / (first[0] / 1.01) - 1) * 100));   // 기준 대비 +1/+5/+10/+15/+20%
+  let sumExp = 0, nData = 0;
+  const rowsHtml = months.map(ym => {
+    const lows = growthLowsOf(ym);
+    const amt = growthPurchaseOf(ym);
+    const t = growthTierOf(ym, amt);
+    if (t) { sumExp += t.expected; nData++; }
+    const tierTds = lows.map((b, k) => `<td class="tier${t && t.idx === k + 1 ? ' hit' : ''}">${fmtWon(b)}</td>`).join('');
+    const result = !t
+      ? '<td class="ref">—</td><td class="ref">—</td><td class="ref">—</td><td class="ref">—</td>'
+      : `<td>${fmtWon(amt)}</td>
+         <td class="ach">${t.idx ? `${t.idx}구간 · ${t.rate}%` : '<span class="miss">미달</span>'}${t.edge ? ' ' + growthEdgeBadge : ''}</td>
+         <td class="amt">${fmtWon(t.expected)}</td>
+         <td class="ref">${t.next != null ? fmtWon(t.gap) : '최고 구간'}</td>`;
+    return `<tr>
+      <td class="left"><button class="gm-link" type="button" data-go="${ym}" title="${ym} 정산으로 이동">${Number(ym.slice(5))}월<span class="arr">↗</span></button></td>
+      <td class="ref">${fmtWon(Math.round(lows[0] / 1.01))}</td>${tierTds}${result}</tr>`;
+  }).join('');
   box.innerHTML = `
     <div class="gv-head">
-      <div class="gv-title">${y} 성장장려금</div>
-      <div class="gv-total">연 합계<strong id="gv-sum">—</strong></div>
+      <div class="gv-title">${y} 성장장려금 구간 <span class="gv-src">상품공급계약 부록A · 첨부2</span></div>
+      <div class="gv-total">예상 성장장려금 누적<strong>${fmtWon(sumExp)}</strong><span class="gv-n">매입 데이터 ${nData}개월</span></div>
     </div>
     <div class="gv-desc">
-      월별 <b>적용 구간</b>과 <b>성장장려금</b>을 입력하면 해당 월 탭의 <b>상계처리 › 성장장려금</b>에 자동 반영되어 상계 합계와 순수익에 포함됩니다. 월 이름을 누르면 그 월로 이동합니다.<br>
-      매입 대비 = 성장장려금 ÷ 실입고 매입액(파일 3). 쿠팡 산정 기준과 달라 참고용입니다.
+      해당월 <b>매입액</b>(VAT 제외 · 적용 카테고리)이 구간 하한을 <b>초과</b>하면 그 구간 수취율 × 총 매입액을 <b>익월 상계</b>합니다. 구간 하한 = 전년 동월 매입액 × 1.01 · 1.05 · 1.10 · 1.15 · 1.20.<br>
+      매입액 = 파일 3 실입고 − 반출 중 가전디지털 SKU 합계 (2026년 실측이 계약 기준액과 ±0.9% 이내). 예상 금액은 참고용이며 상계처리·순수익에는 넣지 않습니다.
     </div>
-    <table class="growth">
+    <div class="gv-scroll"><table class="growth">
       <thead><tr>
-        <th class="left">월</th><th>적용 구간</th><th>성장장려금 (원)</th><th>실입고 매입액 (참고)</th><th>매입 대비</th>
+        <th class="left">월</th><th>기준<small>전년 동월</small></th>
+        ${rates.map((r, k) => `<th class="tier">${k + 1}구간 · ${r}%<small>초과 (+${ups[k]}%)</small></th>`).join('')}
+        <th>매입액<small>가전디지털 · 반출 차감</small></th><th>달성 구간</th><th>예상 성장장려금</th><th>다음 구간까지</th>
       </tr></thead>
-      <tbody>
-        ${rows.map(r => `<tr data-ym="${r.ym}">
-          <td class="left"><button class="gm-link" type="button" data-go="${r.ym}" title="${r.ym} 정산으로 이동">${Number(r.ym.slice(5))}월<span class="arr">↗</span></button></td>
-          <td><input class="g-rate" data-ym="${r.ym}" inputmode="decimal" placeholder="—" value="${esc(r.rate)}"><span class="pct">%</span></td>
-          <td><input class="g-amt" data-ym="${r.ym}" inputmode="numeric" placeholder="0" value="${fmtInput(r.amt)}"></td>
-          <td class="ref">${r.buy ? fmtWon(r.buy) : '—'}</td>
-          <td class="ref eff">—</td>
-        </tr>`).join('')}
-      </tbody>
-      <tfoot><tr class="sum">
-        <td class="left">합계</td><td></td><td class="amt" id="gv-sum2">—</td><td id="gv-buy">—</td><td id="gv-eff">—</td>
-      </tr></tfoot>
-    </table>`;
-  updateGrowthTotals();
-
+      <tbody>${rowsHtml}</tbody>
+    </table></div>`;
   box.querySelectorAll('.gm-link').forEach(b => b.addEventListener('click', () => switchMonth(b.dataset.go)));
-  box.querySelectorAll('input.g-rate').forEach(inp => {
-    inp.addEventListener('input', () => {
-      const v = inp.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
-      if (v !== inp.value) inp.value = v;
-      saveGrowthField(inp.dataset.ym, 'growthRate', v);
-    });
-  });
-  box.querySelectorAll('input.g-amt').forEach(inp => {
-    inp.addEventListener('input', () => {
-      saveGrowthField(inp.dataset.ym, 'growth', parseWon(inp.value));
-      updateGrowthTotals();
-    });
-    inp.addEventListener('blur', () => { inp.value = fmtInput(parseWon(inp.value)); });
-    inp.addEventListener('change', () => renderMonthTabs());  // 탭 점(입력 있음) 갱신
-  });
+}
+
+// 월 화면 스트립 (상계처리 아래): 그 월 매입액 → 달성 구간 · 예상 성장장려금. 전체 탭은 연 누적
+function renderGrowthStrip() {
+  const box = document.getElementById('growth-strip');
+  if (!box) return;
+  const ym = activeMonth;
+  const isAll = ym === 'ALL';
+  const lows = isAll ? null : growthLowsOf(ym);
+  const yearHas = isAll && monthsOfYear(activeYear).some(growthLowsOf);
+  if (viewMode !== 'month' || (!lows && !yearHas)) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const more = '<button class="gs-more" type="button">구간표 보기</button>';
+  if (isAll) {
+    let sum = 0, n = 0;
+    for (const m of monthsOfYear(activeYear)) {
+      const t = growthTierOf(m, growthPurchaseOf(m));
+      if (t) { sum += t.expected; n++; }
+    }
+    box.innerHTML = `<div class="gs-title">성장장려금 구간<small>${activeYear} 누적 · 참고용</small></div>
+      <div class="gs-kpis">
+        <div class="gs-kpi"><label>예상 성장장려금 누적</label><b class="exp">${fmtWon(sum)}</b></div>
+        <div class="gs-kpi"><label>매입 데이터</label><b>${n}개월</b></div>
+      </div>${more}`;
+  } else {
+    const rates = growthRates();
+    const amt = growthPurchaseOf(ym);
+    const t = growthTierOf(ym, amt);
+    const mNum = Number(ym.slice(5));
+    const nextMonth = mNum === 12 ? 1 : mNum + 1;
+    const segs = lows.map((b, k) => {
+      const cls = (t && t.idx >= k + 1 ? ' on' : '') + (t && t.idx === k + 1 ? ' cur' : '');
+      return `<div class="gs-seg${cls}" title="${k + 1}구간 ${rates[k]}% · ${fmtWon(b)}원 초과"><span>${rates[k]}%</span></div>`;
+    }).join('');
+    const kpis = t
+      ? `<div class="gs-kpi"><label>매입액 <small>가전디지털 · 반출 차감</small></label><b>${fmtWon(amt)}</b></div>
+         <div class="gs-kpi"><label>달성 구간</label><b class="exp">${t.idx ? `${t.idx}구간 · ${t.rate}%` : '1구간 미달'}${t.edge ? ' ' + growthEdgeBadge : ''}</b></div>
+         <div class="gs-kpi"><label>예상 성장장려금 <small>${nextMonth}월 상계 예정</small></label><b class="exp">${fmtWon(t.expected)}</b></div>
+         <div class="gs-kpi"><label>다음 구간까지</label><b>${t.next != null ? fmtWon(t.gap) : '최고 구간'}</b></div>`
+      : `<div class="gs-kpi wide"><label>매입액 없음</label><b class="muted">파일 3(실입고)을 올리면 매입액·달성 구간이 자동 계산됩니다 · ${fmtWon(lows[0])}원 초과부터 1%</b></div>`;
+    box.innerHTML = `<div class="gs-title">성장장려금 구간<small>${ym} · 참고용 (상계·순수익 미반영)</small></div>
+      <div class="gs-bar">${segs}</div>
+      <div class="gs-kpis">${kpis}</div>${more}`;
+  }
+  box.querySelector('.gs-more').addEventListener('click', () => switchMonth('GROWTH'));
+}
+
+/* 1회 정리: 이전 '성장장려금' 입력 탭(v1)이 deductions.growth/growthRate에 넣은 값 제거.
+ * 구간 성장장려금 ≠ 상계 성장장려금 (사용자 확정 2026-12-17). growthRate가 있는 2027~ 월만 대상. */
+function cleanupGrowthTabV1() {
+  const store = monthsStore();
+  let changed = false;
+  for (const [ym, e] of Object.entries(store)) {
+    const d = e && e.deductions;
+    if (!d || d.growthRate === undefined || !(yearOfYm(ym) >= GROWTH_TAB_FROM)) continue;
+    delete d.growthRate;
+    d.growth = 0;
+    changed = true;
+  }
+  if (changed) { saveMonthsStore(store); console.log('[cleanup] v1 성장장려금 탭 입력값 제거'); }
 }
 
 // aggregate 완료 후 공제 반영. render()/renderSkuTable()를 가로채지 않고 wrapper로.
@@ -3560,13 +3622,14 @@ function augmentSkuMapFromMargin() {
   // 2) KV의 월별 전체 스토어를 머지 (다른 PC에서 올린 값 받기)
   await restoreMonthsFromServer();
   // 3) 매핑/마진/프로모션/시드 로드 — 패치는 seed 후에 돌아야 값 기반 조건이 성립
-  await Promise.all([loadMaps(), loadMargin(), loadPromotion(), loadTrialOverride(), loadCeSkus(), seedDeductionsIfMissing()]);
+  await Promise.all([loadMaps(), loadMargin(), loadPromotion(), loadTrialOverride(), loadCeSkus(), loadGrowthTiers(), seedDeductionsIfMissing()]);
   await loadRosterFallback();  // maps 로드 완료 후 roster로 sku2cat 보강
   await forceSyncPremiumFromJson();
   // 월별 매핑 + sku2brand 재구축 (LS에서 복원한 patotal/salesanalysis 반영)
   rebuildMonthMaps();
   // 4) 마이그/패치 (seed 로드 후)
   migratePremiumToHalf();
+  cleanupGrowthTabV1();
   patch2026_04_DA();
   patchAwardsRevertAndBrandSplit();
   patch2026_10_trial();
