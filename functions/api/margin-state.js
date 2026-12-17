@@ -12,6 +12,7 @@
  *
  * ERP 원가 동기화(scripts/sync_erp_cost.py, client:'erp-sync')가 바꾼 행은 originNSrc:'erp'.
  * 동기화 전에 열어 둔 탭이 저장하면서 옛 원가(NEW)로 되돌리지 않게, 그런 저장은 동기화 값을 유지한다.
+ * 프로코드(procode)·모델명(model)도 같은 동기화가 채운다. 필드가 아예 없는 저장(옛 탭)은 이전 값을 이어 붙인다.
  */
 import { logChange } from './_changelog.js';
 
@@ -64,6 +65,10 @@ export function stampOriginDates(prevData, data, today = todayKST()) {
     if (!k || dup.has(k)) continue;
     const p = prevMap.get(k);
     if (!p) continue;
+    // 프로코드·모델명(ERP 동기화로 채움): 그 열이 생기기 전에 연 탭·엑셀 업로드가 저장해도 지워지지 않게
+    for (const f of ['procode', 'model']) {
+      if (!(f in r) && p[f] != null && p[f] !== '') r[f] = p[f];
+    }
     // 동기화 전 상태 그대로인 탭: 원가(NEW)=동기화 전 값(지금 원가), 날짜도 동기화 전 날짜 → 동기화 값 유지
     if (p.originNSrc === 'erp' && r.originNSrc !== 'erp' && !sameNum(r.originN, p.originN)
         && sameNum(r.originN, p.origin) && (r.originNDate ?? null) === (p.originDate ?? null)) {

@@ -8,6 +8,9 @@
     원가 ← 지금 원가(NEW) (날짜도 같이; 오늘 이미 바뀐 값이면 옮기지 않음)
     원가(NEW) ← ERP 원가, originNDate = 오늘, originNSrc = 'erp'
 - 바뀐 목록은 /api/margin-sync 에 남긴다 → margin.html 이 그날 팝업으로 보여 준다.
+- 같은 제품의 ERP 상품코드 → 프로코드(procode), 모델명 → model 도 채운다 (2026-12-17~).
+  발주리스트(SKU→프로코드)와 마진테이블 팝오버가 이 값을 쓴다 → GitHub 마진테이블.xlsx 불필요.
+  ERP에 없는 상품(묶음상품 등)은 기존 값/직접 입력값을 그대로 둔다.
 - 저장 전 마진테이블 전체를 daily-sales/margin_backup/ 에 백업한다.
 """
 import collections
@@ -60,25 +63,39 @@ def read_erp(path):
         if need not in header:
             raise SystemExit(f'ERP 엑셀에 {need} 열이 없음: {header}')
     ni, ci = header.index('제품명'), header.index('원가')
-    costs = collections.defaultdict(set)
+    pi = header.index('상품코드') if '상품코드' in header else None
+    mi = header.index('모델명') if '모델명' in header else None
+    txt = lambda r, i: str(r[i]).strip() if i is not None and r[i] not in (None, '') else ''
+    erp = collections.defaultdict(lambda: {'cost': set(), 'code': set(), 'model': set()})
     n = 0
     for r in rows:
         if not r or r[ni] in (None, ''):
             continue
         n += 1
         c = num(r[ci])
-        costs[key(r[ni])].add(round(c) if c is not None else None)
+        e = erp[key(r[ni])]
+        e['cost'].add(round(c) if c is not None else None)
+        e['code'].add(txt(r, pi))
+        e['model'].add(txt(r, mi))
     if n < MIN_ERP_ROWS:
         raise SystemExit(f'ERP 엑셀 행이 {n}개뿐 — 제품유형이 전체가 아닌 파일로 보여 중단')
-    return costs, n
+    return erp, n
 
 
 def plan(state, erp, today):
-    """바뀔 행을 state 에 직접 반영하고 변경 목록을 돌려준다."""
-    changes, compared = [], 0
+    """바뀔 행을 state 에 직접 반영하고 (원가 변경 목록, 비교 수, 프로코드/모델명 변경 수)를 돌려준다."""
+    changes, compared, code_changes = [], 0, 0
     for row in state.get('rows', []):
-        hit = erp.get(key(row.get('name')))
-        if not hit or len(hit) != 1:
+        e = erp.get(key(row.get('name')))
+        if not e:
+            continue
+        for fld, src in (('procode', 'code'), ('model', 'model')):
+            vals = e[src]
+            if len(vals) == 1 and next(iter(vals)) and str(row.get(fld) or '').strip() != next(iter(vals)):
+                row[fld] = next(iter(vals))
+                code_changes += 1
+        hit = e['cost']
+        if len(hit) != 1:
             continue
         ec = next(iter(hit))
         if not ec or ec <= 0:
@@ -98,7 +115,7 @@ def plan(state, erp, today):
         row['originNSrc'] = 'erp'
         changes.append({'sku': str(row.get('sku') or ''), 'name': row.get('name') or '',
                         'before': round(before) if before is not None else None, 'after': ec})
-    return changes, compared
+    return changes, compared, code_changes
 
 
 def main():
@@ -116,9 +133,9 @@ def main():
         state = json.loads(raw)
         if not isinstance(state, dict) or not isinstance(state.get('rows'), list) or len(state['rows']) < 100:
             raise SystemExit('마진테이블을 읽지 못함 — 중단')
-        changes, compared = plan(state, erp, today)
-        print(f'마진테이블 {len(state["rows"])}행 중 ERP와 비교 {compared}개, 원가 다름 {len(changes)}개')
-        if not changes:
+        changes, compared, code_changes = plan(state, erp, today)
+        print(f'마진테이블 {len(state["rows"])}행 중 ERP와 비교 {compared}개, 원가 다름 {len(changes)}개, 프로코드·모델명 채움/변경 {code_changes}칸')
+        if not changes and not code_changes:
             return 0
         if len(changes) > compared * MAX_CHANGE_RATIO:
             raise SystemExit(f'비교 {compared}개 중 {len(changes)}개가 바뀜 — 비정상으로 보고 저장 안 함')
@@ -140,8 +157,9 @@ def main():
         after = {(str(r.get('sku') or ''), r.get('name') or ''): r
                  for r in json.loads(http('GET', '/api/margin-state')).get('rows', [])}
         ok = sum(1 for c in changes if num((after.get((c['sku'], c['name'])) or {}).get('originN')) == c['after'])
-        print(f'저장 완료: {ok}/{len(changes)}개 반영 확인 (백업 margin_state_{stamp}.json)')
-        http('POST', '/api/margin-sync', {'date': today, 'file': xlsx.name, 'compared': compared, 'changes': changes})
+        print(f'저장 완료: 원가 {ok}/{len(changes)}개 반영 확인, 프로코드·모델명 {code_changes}칸 (백업 margin_state_{stamp}.json)')
+        if changes:
+            http('POST', '/api/margin-sync', {'date': today, 'file': xlsx.name, 'compared': compared, 'changes': changes})
         return 0 if ok == len(changes) else 1
     raise SystemExit('마진테이블이 계속 바뀌어 저장 못 함 — 다음 실행에서 다시 시도')
 
