@@ -364,7 +364,7 @@
         </button>
         <select id="fOwner"><option value="">전체 담당자</option></select>
         <select id="fStatus"><option value="">전체 상태</option></select>
-        <input id="fQ" type="search" placeholder="SKU# / 상품명 검색">
+        <input id="fQ" type="search" placeholder="SKU# / 상품명 / VIID / PID">
       </div>
     </div>
     <div class="table-wrap">
@@ -725,6 +725,12 @@ function renderCell(r, col){
   return `<div class="cell editable ${align}${extra}" data-k="${col.k}" data-type="${col.type}"${dateAttr}>${inner}</div>`;
 }
 
+/* 검색 대상: SKU# · 상품명 · VIID · PID (행에 없으면 viid_pid 확인 파일 매핑 값) */
+function searchHay(r){
+  const m=(window.viidMap||{})[String(r.sku||'').trim()]||{};
+  return [r.sku, r.name, r.viid||m.viid, r.pid||m.pid].map(v=>v==null?'':String(v)).join(' ').toLowerCase();
+}
+
 function render(){
   const q=document.getElementById('fQ').value.trim().toLowerCase();
   const fo=document.getElementById('fOwner').value;
@@ -734,10 +740,7 @@ function render(){
     if(activeCat && r.cat!==activeCat) return false;
     if(fo && r.owner!==fo) return false;
     if(fs && r.status!==fs) return false;
-    if(q){
-      const hay=((r.sku||'')+' '+(r.name||'')).toLowerCase();
-      if(!hay.includes(q)) return false;
-    }
+    if(q && !searchHay(r).includes(q)) return false;
     return true;
   });
 
@@ -1394,10 +1397,7 @@ function currentFilteredRows(){
     if(activeCat && r.cat!==activeCat) return false;
     if(fo && r.owner!==fo) return false;
     if(fs && r.status!==fs) return false;
-    if(q){
-      const hay=((r.sku||'')+' '+(r.name||'')).toLowerCase();
-      if(!hay.includes(q)) return false;
-    }
+    if(q && !searchHay(r).includes(q)) return false;
     return true;
   });
   /* 그룹 분리: SKU 있는 행 → 신제품(아직 SKU 미입력) → 방금 추가한 빈 행(_new) 순서.
