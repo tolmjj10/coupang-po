@@ -2006,6 +2006,60 @@ document.getElementById('pcTbody').addEventListener('keydown', ev=>{
   try { target.select(); } catch(_) {}
 });
 
+/* 마진테이블 드래그-복사 → 엑셀 붙여넣기용 TSV.
+   셀 안의 값이 <div class="cell"> 블록이라 브라우저 기본 복사는 칸 사이에 탭 대신 줄바꿈을 넣을 때가 있다
+   (드래그 시작·끝 위치에 따라 달라짐) → 엑셀에서 SKU#·VIID·PID·상품명이 한 행이 아니라 아래로 한 칸씩 붙음.
+   여러 칸을 걸쳐 선택하면 시작 칸~끝 칸으로 만든 사각형(엑셀 범위처럼 행마다 같은 열)을 탭·줄바꿈으로 직접 만들어 넣는다.
+   화면에 안 보이는 칸(접힌 VIID/PID), 접기 손잡이, 버튼 칸은 뺀다. 한 칸 안의 일부 선택은 기본 복사 그대로. */
+document.addEventListener('copy', ev=>{
+  const sel = window.getSelection();
+  if(!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+  const tbl = document.getElementById('tbl');
+  if(!tbl) return;
+  const range = sel.getRangeAt(0);
+  const anc = range.commonAncestorContainer;
+  if(!tbl.contains(anc)) return;
+  const ancEl = anc.nodeType === 1 ? anc : anc.parentElement;
+  if(ancEl && ancEl.closest('td,th')) return;            // 한 칸 안에서만 선택 → 기본 복사
+  const cellText = td => {
+    if(td.classList.contains('col-vp-toggle')) return null;
+    if(!td.getClientRects().length) return null;          // 접힌 열(display:none)
+    if(td.querySelector('button') && !td.querySelector('.cell')) return null;
+    const dd = td.querySelector('select');
+    const t = dd ? (dd.options[dd.selectedIndex]?.text || '') : (td.innerText || '');
+    return t.replace(/\s*\n\s*/g, ' ').trim();
+  };
+  const tdOf = n => { const el = n && (n.nodeType === 1 ? n : n.parentElement); return el ? el.closest('td,th') : null; };
+  const allTr = Array.from(tbl.querySelectorAll('tr'));
+  let a = tdOf(range.startContainer), z = tdOf(range.endContainer);
+  // 끝이 다음 칸 맨 앞(글자 0개)에 걸리면 그 칸은 빼고 바로 앞 칸까지
+  if(z && z !== a){
+    const zr = document.createRange(); zr.selectNodeContents(z);
+    const inZ = document.createRange();
+    inZ.setStart(zr.startContainer, zr.startOffset); inZ.setEnd(range.endContainer, range.endOffset);
+    if(!inZ.toString().trim()){
+      const ztr = z.parentElement, i = z.cellIndex;
+      if(i > 0) z = ztr.cells[i - 1];
+      else { const pt = allTr[allTr.indexOf(ztr) - 1]; z = pt ? pt.cells[pt.cells.length - 1] : z; }
+    }
+  }
+  let lines;
+  if(a && z && tbl.contains(a) && tbl.contains(z)){
+    const r1 = allTr.indexOf(a.parentElement), r2 = allTr.indexOf(z.parentElement);
+    const c1 = Math.min(a.cellIndex, z.cellIndex), c2 = Math.max(a.cellIndex, z.cellIndex);
+    lines = allTr.slice(Math.min(r1, r2), Math.max(r1, r2) + 1)
+      .map(tr => Array.from(tr.cells).filter(td => td.cellIndex >= c1 && td.cellIndex <= c2).map(cellText).filter(v => v !== null))
+      .filter(cells => cells.length);
+  } else {
+    lines = allTr.filter(tr => range.intersectsNode(tr))
+      .map(tr => Array.from(tr.cells).filter(td => range.intersectsNode(td)).map(cellText).filter(v => v !== null))
+      .filter(cells => cells.length);
+  }
+  if(!lines.length) return;
+  ev.clipboardData.setData('text/plain', lines.map(c => c.join('\t')).join('\n'));
+  ev.preventDefault();
+});
+
 /* 드래그-복사: input 셀 값까지 포함한 TSV 로 클립보드 반영.
    브라우저 기본 selection 은 <input> 내부 값을 못 집어가므로, 선택 범위가
    공급가 변경 테이블을 가로지르면 각 셀의 input.value / checkbox 상태 / td 텍스트를
