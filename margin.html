@@ -744,10 +744,10 @@ function render(){
     return true;
   });
 
-  /* 그룹 분리: SKU 있는 행 → 신제품(아직 SKU 미입력) → 방금 추가한 빈 행(_new) 순서.
-     사용자가 행 추가 버튼으로 만든 빈 행은 항상 맨 하단. */
+  /* 그룹 분리: SKU 있는 행 → 신제품(아직 SKU 미입력) → 방금 추가한 빈 행(_new/_tail) 순서.
+     행 추가 버튼으로 만든 행은 입력·자동저장 뒤에도 맨 하단 유지(_tail, 새로고침 전까지·저장 안 함). */
   const _isNew   = r => String(r.sku||'').trim() === '신제품';
-  const _isFresh = r => r._new === true;
+  const _isFresh = r => r._new === true || r._tail === true;
   let _skuList   = list.filter(r => !_isNew(r) && !_isFresh(r));
   let _newList   = list.filter(r =>  _isNew(r) && !_isFresh(r));
   let _freshList = list.filter(r =>  _isFresh(r));
@@ -933,7 +933,7 @@ function startEdit(el, id){
 function setValue(r,k,v){ r[k]=v; delete r._new; }
 
 function addRow(){
-  const r={_id:uid(),_new:true,owner:'',cat:'',sku:'',name:'',status:'',cost:null,price:null,origin:null,originN:null};
+  const r={_id:uid(),_new:true,_tail:true,owner:'',cat:'',sku:'',name:'',status:'',cost:null,price:null,origin:null,originN:null};
   rows.push(r);
   markDirty();
   fillFilters();
@@ -1079,7 +1079,7 @@ function mKey(r){
   return nm?'n:'+nm:null;
 }
 function mNorm(v){ return (v==null||v==='')?'':(typeof v==='object'?JSON.stringify(v):String(v)); }
-function mStrip(r){ const {_id,_new,...rest}=r; return rest; }
+function mStrip(r){ const {_id,_new,_tail,...rest}=r; return rest; }
 function mIndex(list){
   const m=new Map(), dup=new Set();
   (list||[]).forEach(r=>{ const k=mKey(r); if(!k) return; if(m.has(k)) dup.add(k); else m.set(k,r); });
@@ -1161,7 +1161,7 @@ async function save(){
         }
       }catch(e){ console.warn('[margin] 저장 전 서버 읽기 실패:', e.message); }
       rowsPayload=rows.map(r=>{
-        const {_id,_new,...rest}=r;
+        const {_id,_new,_tail,...rest}=r;
         return rest;
       });
       const payload={rows:rowsPayload, colWidths:getColWidths(), tombstones, client:'margin-v3', baseRev};
@@ -1400,10 +1400,10 @@ function currentFilteredRows(){
     if(q && !searchHay(r).includes(q)) return false;
     return true;
   });
-  /* 그룹 분리: SKU 있는 행 → 신제품(아직 SKU 미입력) → 방금 추가한 빈 행(_new) 순서.
-     사용자가 행 추가 버튼으로 만든 빈 행은 항상 맨 하단. */
+  /* 그룹 분리: SKU 있는 행 → 신제품(아직 SKU 미입력) → 방금 추가한 빈 행(_new/_tail) 순서.
+     행 추가 버튼으로 만든 행은 입력·자동저장 뒤에도 맨 하단 유지(_tail, 새로고침 전까지·저장 안 함). */
   const _isNew   = r => String(r.sku||'').trim() === '신제품';
-  const _isFresh = r => r._new === true;
+  const _isFresh = r => r._new === true || r._tail === true;
   let _skuList   = list.filter(r => !_isNew(r) && !_isFresh(r));
   let _newList   = list.filter(r =>  _isNew(r) && !_isFresh(r));
   let _freshList = list.filter(r =>  _isFresh(r));
