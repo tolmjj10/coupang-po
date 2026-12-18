@@ -125,7 +125,7 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .toggle-all-btn { padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
 
-/* ── 입고액 패널: 모든 카테고리/가전디지털 기준 입고 누계(-VAT)·오늘 입고(-VAT) · 2027~ 성장장려금 구간 진행 · 날짜별(접힘 기본) ── */
+/* ── 입고액 패널: 모든 카테고리/가전디지털 기준 총 입고액(-VAT)·오늘 입고(-VAT) · 2027~ 성장장려금 구간 진행 · 날짜별(접힘 기본) ── */
 #results > .inb-panel { flex-shrink: 0; }
 .inb-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
 .inb-panel[hidden] { display: none; }
@@ -2539,12 +2539,12 @@ async function saveResult(mode){
 <script id="__VOAR_INBOUND_PANEL__">
 /* ═══════════ 입고액 패널 — 모든 금액 -VAT(VAT 제외), 모든 카테고리 기준 / 가전디지털 기준(CE, settlement/ce_skus.json) 두 줄 ═══════════
    계약서 부록 A 2.나.3: 성장장려금 총 매입액 = 해당월 전체 매입액(VAT 제외), 반품은 진행된 월에 반영. 적용 Cat = 가전디지털.
-   입고 누계 = data/sales-sku/<YYYY-MM>.json 의 쿠팡 일별 입고수량(oa_ops.crawl_coupang_daily, 매일 09:40 D-1 갱신)
+   총 입고액 = data/sales-sku/<YYYY-MM>.json 의 쿠팡 일별 입고수량(oa_ops.crawl_coupang_daily, 매일 09:40 D-1 갱신)
               × 단가(VAT 포함: 마진테이블 매입가 → 발주 CSV 매입가 → settlement/unit_prices.json) ÷ 1.1.
               2026-11 정산 파일3 대비: 총 +0.14%, 가전디지털 +0.20%, 수량 100% 일치. 반출은 일별 데이터가 없어 빼지 않음.
    오늘 입고 = 지금 발주리스트 입고수량 × 매입가 ÷ 1.1 (총 = 발주번호 헤더 금액 합계 ÷ 1.1). 입고수량을 고치면 바로 바뀜.
-   입고 누계 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후일 때) → '리스트 날짜까지'.
-   성장장려금 구간 = growth_tiers.json 에 구간이 있는 달(2026-12, 2027-01~)만, 날짜별 보기 왼쪽. 가전디지털 입고 누계로 판정. */
+   총 입고액 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후일 때) → '리스트 날짜까지'.
+   성장장려금 구간 = growth_tiers.json 에 구간이 있는 달(2026-12, 2027-01~)만, 날짜별 보기 왼쪽. 가전디지털 총 입고액으로 판정. */
 const INB={ months:[], ym:'', cache:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, asOf:'', raf:0, open:false };
 const INB_WD=['일','월','화','수','목','금','토'];
 
@@ -2637,7 +2637,7 @@ function inbRender(){
   const idx=INB.months.indexOf(ym);
   const loaded=INB.cache[ym]!==undefined && INB.ce;
   const hasToday=tdy.rows>0;
-  /* 입고 누계 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후이고 이 달일 때만) → '리스트 날짜까지'.
+  /* 총 입고액 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후이고 이 달일 때만) → '리스트 날짜까지'.
      예) 실입고 12/16까지 + 12/17 리스트 = 12/17까지 / 09:40 갱신 후 실입고 12/17까지 + 12/18 리스트 = 12/18까지 */
   const cov=[act.last||'', INB.asOf||''].sort().pop();          // 실입고 반영일 (index.json 갱신일-1, 주말 0건 대비)
   const addToday=hasToday && listDate.slice(0,7)===ym && (!cov || listDate>cov);
@@ -2656,7 +2656,7 @@ function inbRender(){
     +`<span class="ym">${yy}년 ${parseInt(mm,10)}월</span>`
     +`<button type="button" onclick="inbSetMonth(INB.months[${idx+1}])" ${idx>=0&&idx<INB.months.length-1?'':'disabled'} aria-label="다음 달">▶</button></div>`;
   h+=`<div class="inb-grid" title="${escHtml(sumTip)}">`;
-  h+=`<span></span><span class="h"><b>입고 누계(-VAT)</b> · ${asOf}</span>`
+  h+=`<span></span><span class="h"><b>총 입고액(-VAT)</b> · ${asOf}</span>`
     +(hasToday?`<span class="h" title="발주 ${tdy.po}건"><b>${tLbl}(-VAT)</b></span>`:'<span></span>');
   h+=`<span class="l">모든 카테고리 기준</span><span class="v">${inbNum(aAll)}원</span>`
     +(hasToday?`<span class="v" title="VAT 포함 ${inbNum(tdy.allVat)}원 (발주번호 금액 합계)">${inbNum(tdy.all)}원</span>`:'<span></span>');
@@ -2666,12 +2666,12 @@ function inbRender(){
   h+='<div class="inb-right">';
 
   /* 성장장려금 구간(growth_tiers.json 에 있는 달: 2026-12, 2027-01~): 날짜별 보기 왼쪽.
-     가전디지털 입고 누계(-VAT, 오늘 포함)로 판정. 막대 = 직전 구간 금액(1구간은 0원)에서 이 구간까지 */
+     가전디지털 총 입고액(-VAT, 오늘 포함)으로 판정. 막대 = 직전 구간 금액(1구간은 0원)에서 이 구간까지 */
   const lows=INB.tiers && INB.tiers.tiers && INB.tiers.tiers[ym];
   if(Array.isArray(lows) && lows.length){
     const rates=INB.tiers.rates||[1,1.5,2,2.5,3];
     let hit=-1; lows.forEach(function(lo,i){ if(aCe>lo) hit=i; });
-    h+='<div class="inb-tiers" title="가전디지털 입고 누계(-VAT)가 구간 금액을 넘으면 그 구간. 정산 탭은 반출을 빼서 계산합니다.">';
+    h+='<div class="inb-tiers" title="가전디지털 총 입고액(-VAT)이 구간 금액을 넘으면 그 구간. 정산 탭은 반출을 빼서 계산합니다.">';
     h+=`<div class="cap"><span class="t">성장장려금 구간</span><span class="s">가전디지털 기준</span>${hit>=0?`<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>`:'<span class="s">1구간 미만</span>'}</div>`;
     lows.forEach(function(lo,i){
       const prev=i>0 ? lows[i-1] : 0;
