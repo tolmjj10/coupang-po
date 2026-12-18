@@ -129,13 +129,14 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 #results > .inb-panel { flex-shrink: 0; }
 .inb-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
 .inb-panel[hidden] { display: none; }
-.inb-row { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 9px 14px; }
+.inb-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 9px 14px; }
+.inb-right { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; margin-left: auto; }
 .inb-nav { display: flex; align-items: center; gap: 6px; }
 .inb-nav .ym { font-size: 13px; font-weight: 800; color: var(--text); white-space: nowrap; }
 .inb-nav button { width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); border-radius: 6px; cursor: pointer; font-size: 10px; line-height: 1; font-family: inherit; }
 .inb-nav button:hover:not(:disabled) { background: var(--accent-light); color: var(--text); }
 .inb-nav button:disabled { opacity: .3; cursor: default; }
-.inb-grid { display: grid; grid-template-columns: auto auto auto; column-gap: 26px; row-gap: 2px; align-items: baseline; }
+.inb-grid { display: grid; grid-template-columns: auto auto auto; column-gap: 18px; row-gap: 2px; align-items: baseline; }
 .inb-grid .h { font-size: 11px; color: var(--text-hint); white-space: nowrap; text-align: right; }
 .inb-grid .h b { font-weight: 700; color: var(--text-muted); }
 .inb-grid .l { font-size: 11.5px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
@@ -144,20 +145,19 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .inb-row .spacer { flex: 1; }
 .inb-toggle { font-size: 11.5px; color: var(--text-muted); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 4px 9px; cursor: pointer; font-family: inherit; white-space: nowrap; }
 .inb-toggle:hover { background: var(--accent-light); color: var(--text); }
-.inb-tiers { padding: 8px 14px 10px; border-top: 1px solid var(--border); }
-.inb-tiers-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; flex-wrap: wrap; }
-.inb-tiers-head .t { font-weight: 700; color: #6b5f47; }
-.inb-tiers-head em { font-style: normal; font-weight: 800; color: var(--ok); }
-.inb-tiers-head b { font-weight: 800; color: var(--text); }
-.inb-tier-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.inb-tier { flex: 1 1 160px; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px 7px; background: #fbfaf7; min-width: 0; }
-.inb-tier .r { font-size: 11px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
-.inb-tier .a { font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.inb-tier .st { font-size: 11.5px; font-weight: 700; color: var(--accent-mid); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.inb-tier .bar { height: 5px; border-radius: 3px; background: #ebe6dd; overflow: hidden; margin-top: 2px; }
-.inb-tier .bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.inb-tiers { display: flex; align-items: stretch; gap: 4px; }
+.inb-tiers .cap { display: flex; flex-direction: column; justify-content: center; gap: 1px; padding-right: 4px; white-space: nowrap; }
+.inb-tiers .cap .t { font-size: 10.5px; font-weight: 700; color: #6b5f47; }
+.inb-tiers .cap .s { font-size: 10px; color: var(--text-hint); }
+.inb-tiers .cap em { font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--ok); }
+.inb-tier { width: 108px; display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px 5px; background: #fbfaf7; min-width: 0; }
+.inb-tier .r { font-size: 10px; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.inb-tier .a { font-size: 11.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-tier .st { font-size: 9.5px; font-weight: 600; color: var(--accent-mid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-tier .bar { height: 4px; border-radius: 2px; background: #ebe6dd; overflow: hidden; margin-top: 1px; }
+.inb-tier .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
 .inb-tier.on { background: var(--ok-light); border-color: #86efac; }
-.inb-tier.on .r, .inb-tier.on .st { color: var(--ok); }
+.inb-tier.on .r { color: var(--ok); }
 .inb-tier.on .bar i { background: #22c55e; }
 .inb-tier.cur { box-shadow: 0 0 0 1.5px var(--ok); }
 .inb-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 5px; padding: 8px 14px 10px; border-top: 1px solid var(--border); }
@@ -166,6 +166,8 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .inb-day .d b { font-weight: 700; color: var(--text-muted); }
 .inb-day .a { font-size: 11.5px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inb-day .a.ce { color: #6b5f47; font-weight: 600; }
+.inb-day.today { border-style: dashed; border-color: var(--accent); background: var(--surface); }
+.inb-day.today .d { color: var(--accent-mid); }
 .inb-day .a span { font-size: 10px; font-weight: 600; color: var(--text-hint); margin-right: 4px; }
 .inb-empty { padding: 8px 14px 10px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-hint); }
 
@@ -2541,14 +2543,16 @@ async function saveResult(mode){
               × 단가(VAT 포함: 마진테이블 매입가 → 발주 CSV 매입가 → settlement/unit_prices.json) ÷ 1.1.
               2026-11 정산 파일3 대비: 총 +0.14%, 가전디지털 +0.20%, 수량 100% 일치. 반출은 일별 데이터가 없어 빼지 않음.
    오늘 입고 = 지금 발주리스트 입고수량 × 매입가 ÷ 1.1 (총 = 발주번호 헤더 금액 합계 ÷ 1.1). 입고수량을 고치면 바로 바뀜.
-   성장장려금 구간 = growth_tiers.json 에 계약 구간이 있는 달(2027-01~)만, 가전디지털 입고 누계로 판정. */
-const INB={ months:[], ym:'', cache:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, raf:0, open:false };
+   입고 누계 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후일 때) → '리스트 날짜까지'.
+   성장장려금 구간 = growth_tiers.json 에 구간이 있는 달(2026-12, 2027-01~)만, 날짜별 보기 왼쪽. 가전디지털 입고 누계로 판정. */
+const INB={ months:[], ym:'', cache:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, asOf:'', raf:0, open:false };
 const INB_WD=['일','월','화','수','목','금','토'];
 
 function inbYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function inbToday(){ return inbYmd(new Date()); }
 function inbMD(s){ const m=String(s||'').match(/^\d{4}-(\d{2})-(\d{2})/); return m?(parseInt(m[1],10)+'/'+parseInt(m[2],10)):String(s||''); }
 function inbWd(s){ const d=new Date(String(s)+'T00:00:00'); return isNaN(d)?'':INB_WD[d.getDay()]; }
+function inbAddDays(s,n){ const d=new Date(String(s)+'T00:00:00'); d.setDate(d.getDate()+n); return inbYmd(d); }
 function inbNum(v){ return Math.round(Number(v)||0).toLocaleString(); }
 /* 발주리스트 날짜: 레포 파일명(PO_SKU_LIST_YYYYMMDDhhmmss) 기준. 없으면 오늘. */
 function inbListDate(){
@@ -2626,62 +2630,72 @@ function inbRender(){
   if(!el || !INB.ym) return;
   const ym=INB.ym, today=inbToday(), listDate=inbListDate();
   const act=inbActual(ym);
-  let aAll=0, aCe=0;
-  Object.values(act.days).forEach(function(x){ aAll+=x.all; aCe+=x.ce; });
+  let rAll=0, rCe=0;   // 실입고(어제까지)
+  Object.values(act.days).forEach(function(x){ rAll+=x.all; rCe+=x.ce; });
   const tdy=inbTodayTotal();
   const [yy,mm]=ym.split('-');
   const idx=INB.months.indexOf(ym);
   const loaded=INB.cache[ym]!==undefined && INB.ce;
-  const asOf=act.last ? `${inbMD(act.last)}까지` : (loaded?'입고 없음':'불러오는 중…');
-  const missTip=act.miss>0 ? ` title="단가를 찾지 못한 ${act.miss.toLocaleString()}개는 빠져 있습니다"` : '';
   const hasToday=tdy.rows>0;
+  /* 입고 누계 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후이고 이 달일 때만) → '리스트 날짜까지'.
+     예) 실입고 12/16까지 + 12/17 리스트 = 12/17까지 / 09:40 갱신 후 실입고 12/17까지 + 12/18 리스트 = 12/18까지 */
+  const cov=[act.last||'', INB.asOf||''].sort().pop();          // 실입고 반영일 (index.json 갱신일-1, 주말 0건 대비)
+  const addToday=hasToday && listDate.slice(0,7)===ym && (!cov || listDate>cov);
+  const aAll=rAll+(addToday?tdy.all:0), aCe=rCe+(addToday?tdy.ce:0);
+  const gapDay=inbAddDays(listDate,-1);
+  const lag=addToday && cov && cov<gapDay;   // 리스트 전날 실입고가 아직 반영 전(매일 09:40 갱신)
+  const asOf=addToday ? `${inbMD(listDate)}까지${lag?` <span title="실입고 데이터가 ${inbMD(cov)}까지만 반영됨 (매일 09:40 갱신)">(${inbMD(gapDay)} 실입고 반영 전)</span>`:''}`
+            : (act.last ? `${inbMD(act.last)}까지` : (loaded?'입고 없음':'불러오는 중…'));
+  const sumTip=`실입고 ${act.last?inbMD(act.last)+'까지':'없음'}: 모든 카테고리 ${inbNum(rAll)}원 · 가전디지털 ${inbNum(rCe)}원`
+    +(addToday?`\n+ ${inbMD(listDate)} 발주리스트: 모든 카테고리 ${inbNum(tdy.all)}원 · 가전디지털 ${inbNum(tdy.ce)}원`:'')
+    +(act.miss>0?`\n단가를 찾지 못한 ${act.miss.toLocaleString()}개는 빠져 있습니다`:'');
   const tLbl=(listDate===today) ? `오늘(${inbMD(today)}) 입고` : `발주리스트(${inbMD(listDate)}) 입고`;
 
   let h='<div class="inb-row">';
   h+=`<div class="inb-nav"><button type="button" onclick="inbSetMonth(INB.months[${idx-1}])" ${idx>0?'':'disabled'} aria-label="이전 달">◀</button>`
     +`<span class="ym">${yy}년 ${parseInt(mm,10)}월</span>`
     +`<button type="button" onclick="inbSetMonth(INB.months[${idx+1}])" ${idx>=0&&idx<INB.months.length-1?'':'disabled'} aria-label="다음 달">▶</button></div>`;
-  h+='<div class="inb-grid">';
-  h+=`<span></span><span class="h"${missTip}><b>입고 누계(-VAT)</b> · ${asOf}</span>`
-    +(hasToday?`<span class="h"><b>${tLbl}(-VAT)</b> · 발주 ${tdy.po}건</span>`:'<span></span>');
+  h+=`<div class="inb-grid" title="${escHtml(sumTip)}">`;
+  h+=`<span></span><span class="h"><b>입고 누계(-VAT)</b> · ${asOf}</span>`
+    +(hasToday?`<span class="h" title="발주 ${tdy.po}건"><b>${tLbl}(-VAT)</b></span>`:'<span></span>');
   h+=`<span class="l">모든 카테고리 기준</span><span class="v">${inbNum(aAll)}원</span>`
     +(hasToday?`<span class="v" title="VAT 포함 ${inbNum(tdy.allVat)}원 (발주번호 금액 합계)">${inbNum(tdy.all)}원</span>`:'<span></span>');
   h+=`<span class="l ce">가전디지털 기준</span><span class="v ce">${inbNum(aCe)}원</span>`
     +(hasToday?`<span class="v ce">${inbNum(tdy.ce)}원</span>`:'<span></span>');
   h+='</div>';
-  h+=`<span class="spacer"></span><button type="button" class="inb-toggle" onclick="inbToggleDays()">날짜별 ${INB.open?'접기 ▲':'보기 ▼'}</button>`;
-  h+='</div>';
+  h+='<div class="inb-right">';
 
-  /* 성장장려금 구간(2027-01~): 가전디지털 -VAT 입고 누계로 판정.
-     각 구간 막대 = 직전 구간 금액(1구간은 0원)에서 이 구간 금액까지 얼마나 왔는지 — 월초부터 1구간 막대가 차오름 */
+  /* 성장장려금 구간(growth_tiers.json 에 있는 달: 2026-12, 2027-01~): 날짜별 보기 왼쪽.
+     가전디지털 입고 누계(-VAT, 오늘 포함)로 판정. 막대 = 직전 구간 금액(1구간은 0원)에서 이 구간까지 */
   const lows=INB.tiers && INB.tiers.tiers && INB.tiers.tiers[ym];
   if(Array.isArray(lows) && lows.length){
     const rates=INB.tiers.rates||[1,1.5,2,2.5,3];
     let hit=-1; lows.forEach(function(lo,i){ if(aCe>lo) hit=i; });
-    const now=hit>=0 ? `<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>` : '<b>1구간 미만</b>';
-    h+='<div class="inb-tiers">';
-    h+=`<div class="inb-tiers-head"><span class="t">성장장려금 구간</span><span>가전디지털 기준 입고 누계(-VAT) <b>${inbNum(aCe)}원</b></span><span>${now}</span></div>`;
-    h+='<div class="inb-tier-row" title="입고 누계가 구간 금액을 넘으면 그 구간. 정산 탭은 반출을 빼서 계산합니다.">';
+    h+='<div class="inb-tiers" title="가전디지털 입고 누계(-VAT)가 구간 금액을 넘으면 그 구간. 정산 탭은 반출을 빼서 계산합니다.">';
+    h+=`<div class="cap"><span class="t">성장장려금 구간</span><span class="s">가전디지털 기준</span>${hit>=0?`<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>`:'<span class="s">1구간 미만</span>'}</div>`;
     lows.forEach(function(lo,i){
       const prev=i>0 ? lows[i-1] : 0;
       const done=aCe>lo;
       const pct=done ? 100 : Math.max(0, Math.min(100, (aCe-prev)/(lo-prev)*100));
-      const st=done ? '' : `${inbNum(lo-aCe)}원 남음`;
       h+=`<div class="inb-tier${done?' on':''}${i===hit?' cur':''}"><span class="r">${i+1}구간 · ${rates[i]}%</span>`
-        +`<span class="a">${inbNum(lo)}원</span><span class="st">${st||'&nbsp;'}</span><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span></div>`;
+        +`<span class="a">${inbNum(lo)}</span><span class="st">${done?'&nbsp;':inbNum(lo-aCe)+' 남음'}</span><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span></div>`;
     });
-    h+='</div></div>';
+    h+='</div>';
   }
+  h+=`<button type="button" class="inb-toggle" onclick="inbToggleDays()">날짜별 ${INB.open?'접기 ▲':'보기 ▼'}</button>`;
+  h+='</div></div>';
 
   if(INB.open){
     const keys=Object.keys(act.days).filter(function(d){ return act.days[d].all>0; }).sort();
-    if(keys.length){
+    if(keys.length || addToday){
       h+='<div class="inb-days">';
       keys.forEach(function(d){
         const a=act.days[d];
         h+=`<div class="inb-day" title="${d} 입고 ${a.qty.toLocaleString()}개 · -VAT"><div class="d"><b>${inbMD(d)}</b> ${inbWd(d)}</div>`
           +`<div class="a"><span>전체</span>${inbNum(a.all)}</div><div class="a ce"><span>가전</span>${inbNum(a.ce)}</div></div>`;
       });
+      if(addToday) h+=`<div class="inb-day today" title="${listDate} 발주리스트 입고수량 기준 · -VAT"><div class="d"><b>${inbMD(listDate)}</b> ${inbWd(listDate)} ${listDate===today?'오늘':'리스트'}</div>`
+          +`<div class="a"><span>전체</span>${inbNum(tdy.all)}</div><div class="a ce"><span>가전</span>${inbNum(tdy.ce)}</div></div>`;
       h+='</div>';
     } else {
       h+=`<div class="inb-empty">${loaded?'이 달 입고 내역이 아직 없습니다.':'불러오는 중…'}</div>`;
@@ -2712,6 +2726,7 @@ function inbInit(){
     const ms=new Set((idx && Array.isArray(idx.months)) ? idx.months : []);
     ms.add(cur);
     INB.months=Array.from(ms).sort();
+    INB.asOf=(idx && idx.updated_at) ? inbAddDays(String(idx.updated_at).slice(0,10), -1) : '';
     INB.ce=new Set(Array.isArray(ce) ? ce.map(String) : []);
     INB.tiers=tiers;
     INB.unit=(up && up.prices) ? up.prices : {};

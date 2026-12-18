@@ -3246,7 +3246,8 @@ async function loadGrowthTiers() {
     if (res.ok) growthTiers = await res.json();
   } catch (e) { console.warn('growth_tiers.json 로드 실패:', e); }
 }
-const growthLowsOf = ym => (growthTiers && growthTiers.tiers && growthTiers.tiers[ym]) || null;
+// 정산 탭 구간 표시는 2027년부터 (growth_tiers.json 의 2026-12 는 발주 탭 전용)
+const growthLowsOf = ym => (yearOfYm(ym) >= GROWTH_TAB_FROM && growthTiers && growthTiers.tiers && growthTiers.tiers[ym]) || null;
 const growthRates = () => (growthTiers && growthTiers.rates) || [1, 1.5, 2, 2.5, 3];
 
 // 적용 카테고리 매입액 (실입고 + 반출). 파일 3 없으면 null
