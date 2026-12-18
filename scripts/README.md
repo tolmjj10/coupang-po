@@ -84,3 +84,12 @@ Get-Content scripts\refresh_sales.log -Encoding utf8 -Tail 20
 | `OA_OPS_MCP_URL` | `http://192.168.30.69:8790/mcp` |
 | `OA_OPS_AUTH` | `Bearer oaops_ro_...` (oa_ops.mcp.team.json 참조) |
 | `REPO_DIR` | `C:\Users\admin\Desktop\17. claude\po` |
+
+# 입고상세 자동 갱신 (발주 탭 입고액 패널)
+
+쿠팡 서플라이어 허브 **정산 > 일반매입계정 > 입고상세내역** 엑셀(Coupang_Stocked_Data_List)을 받아 `data/stocked/<YYYY-MM>.json` 으로 바꾸고 push.
+
+- `fetch_stocked.mjs` — ego-browser 로 당월 1일~오늘(1~5일엔 전월 전체도) 다운로드 → `settlement_files/stocked/` (로컬 전용)
+- `build_stocked.py` — 엑셀 → JSON. 오아/보아르만(정산 탭과 같은 제외 키워드), 가전디지털 = `settlement/ce_skus.json`, 금액 = 총공급가액(-VAT), 반출은 빼기. 지난 달은 `settlement_files/3/` 정산 파일3로 만듦
+- `refresh_stocked.bat` — 작업 스케줄러 "쿠팡 입고상세 갱신" (매일 08:50 · 10:50 · 13:50)
+- 로그인 세션은 로켓 지표 자동 다운로드(08:30)와 같은 ego 프로필. 세션이 끊기면 로그에 `[skip] … 로그인 필요`

@@ -170,6 +170,23 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .inb-day.today .d { color: var(--accent-mid); }
 .inb-day .a span { font-size: 10px; font-weight: 600; color: var(--text-hint); margin-right: 4px; }
 .inb-empty { padding: 8px 14px 10px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-hint); }
+.inb-days-cap { grid-column: 1 / -1; font-size: 10.5px; color: var(--text-hint); }
+.inb-day.x { cursor: pointer; }
+.inb-day.x:hover { border-color: var(--border-strong); background: var(--surface); }
+.inb-day.sel { border-color: var(--accent); background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
+.inb-day .d i { font-style: normal; font-size: 9.5px; color: var(--text-hint); border: 1px solid var(--border); border-radius: 4px; padding: 0 3px; margin-left: 2px; }
+.inb-items { border-top: 1px solid var(--border); padding: 8px 14px 10px; }
+.inb-items .hd { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-muted); margin-bottom: 6px; }
+.inb-items .hd > b { font-size: 12px; color: var(--text); }
+.inb-items .hd b { font-variant-numeric: tabular-nums; }
+.inb-items .hd .ce { color: #6b5f47; }
+.inb-items .hd .inb-toggle { margin-left: auto; }
+.inb-items .tb { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.inb-items table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.inb-items th { position: sticky; top: 0; background: #f6f3ee; text-align: left; font-weight: 600; color: var(--text-muted); padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.inb-items td { padding: 4px 8px; border-bottom: 1px solid #f0ece5; color: var(--text); }
+.inb-items .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inb-items td em { font-style: normal; font-size: 9.5px; font-weight: 700; color: #6b5f47; background: #f3ede2; border-radius: 4px; padding: 0 4px; margin-right: 5px; }
 
 /* ── PO TOOLBAR (프로모션 스타일) ── */
 .po-toolbar {
@@ -2537,15 +2554,24 @@ async function saveResult(mode){
 })();
 </script>
 <script id="__VOAR_INBOUND_PANEL__">
-/* ═══════════ 입고액 패널 — 모든 금액 -VAT(VAT 제외), 모든 카테고리 기준 / 가전디지털 기준(CE, settlement/ce_skus.json) 두 줄 ═══════════
+/* ═══════════ 입고액 패널 — 모든 금액 -VAT(VAT 제외), 오아/보아르만(그 밖의 브랜드 무시), 모든 카테고리 기준 / 가전디지털 기준(CE, settlement/ce_skus.json) 두 줄 ═══════════
    계약서 부록 A 2.나.3: 성장장려금 총 매입액 = 해당월 전체 매입액(VAT 제외), 반품은 진행된 월에 반영. 적용 Cat = 가전디지털.
-   총 입고액 = data/sales-sku/<YYYY-MM>.json 의 쿠팡 일별 입고수량(oa_ops.crawl_coupang_daily, 매일 09:40 D-1 갱신)
-              × 단가(VAT 포함: 마진테이블 매입가 → 발주 CSV 매입가 → settlement/unit_prices.json) ÷ 1.1.
-              2026-11 정산 파일3 대비: 총 +0.14%, 가전디지털 +0.20%, 수량 100% 일치. 반출은 일별 데이터가 없어 빼지 않음.
-   오늘 입고 = 지금 발주리스트 입고수량 × 매입가 ÷ 1.1 (총 = 발주번호 헤더 금액 합계 ÷ 1.1). 입고수량을 고치면 바로 바뀜.
+   실입고 = data/stocked/<YYYY-MM>.json — 쿠팡 정산 > 일반매입계정 > 입고상세내역 엑셀의 총공급가액 그대로(정확값, 반출 차감)
+            scripts/refresh_stocked.bat 가 매일 아침 받아 변환(build_stocked.py). 지난 달은 정산 파일3로 만듦.
+            그 뒤 날짜는 data/sales-sku 일별 입고수량 × 단가 ÷ 1.1 추정(오아/보아르만)으로 채움.
+   오늘 입고 = 지금 발주리스트(오아/보아르) 입고수량 × 매입가 ÷ 1.1. 입고수량을 고치면 바로 바뀜.
    총 입고액 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후일 때) → '리스트 날짜까지'.
    성장장려금 구간 = growth_tiers.json 에 구간이 있는 달(2026-12, 2027-01~)만, 날짜별 보기 왼쪽. 가전디지털 총 입고액으로 판정. */
-const INB={ months:[], ym:'', cache:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, asOf:'', raf:0, open:false };
+const INB={ months:[], ym:'', cache:{}, stk:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, asOf:'', raf:0, open:false, day:'' };
+/* 브랜드: 오아/보아르만. 정산 탭 EXCLUDED_BRAND_KEYWORDS · scripts/build_stocked.py brand_of 와 같은 규칙 */
+const INB_EXCL=['뉴트리','삼대오백','매시브','엠엑시브','mxssive','바이퍼','온살','루메어카이브','루메아카이브'];
+function inbBrandOk(name){
+  let s=String(name||'').trim(); const low=s.toLowerCase();
+  if(INB_EXCL.some(function(k){ return low.indexOf(k)>=0; })) return false;
+  if(low.indexOf('box_')===0) s=s.slice(4).trim();
+  s=s.replace(/^\[(오아|보아르)\]\s*/,'$1 ');
+  return s.indexOf('오아')===0 || s.indexOf('보아르')===0;
+}
 const INB_WD=['일','월','화','수','목','금','토'];
 
 function inbYmd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -2580,11 +2606,12 @@ function inbPrice(sku){
   const c=Number(inbCsvPrices()[k])||0; if(c>0) return c;
   return Number(INB.unit && INB.unit[k])||0;
 }
-/* 오늘 입고(-VAT): 총 = 발주번호 헤더 금액(computePoAmount 와 같은 단가·수량) 합계 ÷ 1.1, 가전디지털 = 그중 CE SKU */
+/* 오늘 입고(-VAT): 발주번호 헤더 금액과 같은 단가·수량, 오아/보아르 상품만 ÷ 1.1, 가전디지털 = 그중 CE SKU */
 function inbTodayTotal(){
   let all=0, ce=0; const pos=new Set();
   if(Array.isArray(matchedRows)) matchedRows.forEach(function(r){
     const po=String(r.poNum||'').trim(); if(!po) return;
+    if(!inbBrandOk(r.orderName)) return;
     const qty=getEffectiveQty(r); if(!qty||qty<=0) return;
     const unit=(r.marginPrice!=null && !isNaN(r.marginPrice) && Number(r.marginPrice)>0) ? Number(r.marginPrice) : (Number(r.price)||0);
     if(!(unit>0)) return;
@@ -2593,37 +2620,55 @@ function inbTodayTotal(){
   });
   return { all:all/1.1, allVat:all, ce:ce, po:pos.size, rows:Array.isArray(matchedRows)?matchedRows.length:0 };
 }
-/* 실입고(-VAT): 월 JSON의 SKU별 일별 입고수량 × 단가 ÷ 1.1 → 날짜별 총 / 가전디지털 */
+/* 실입고(-VAT): 쿠팡 입고상세(data/stocked, 정확값) → 그 뒤 날짜만 판매DB 입고수량 × 단가 ÷ 1.1 추정. 오아/보아르만 */
 function inbActual(ym){
-  const out={days:{}, last:'', miss:0};
-  const j=INB.cache[ym];
-  if(!INB.ce || !j || !j.metrics || !Array.isArray(j.metrics.in)) return out;
-  const dates=j.dates||[];
-  j.metrics.in.forEach(function(s){
-    const sku=String(s.id||s.c||'').trim();
-    const isCe=INB.ce.has(sku);
-    const cost=inbPrice(sku);
-    (s.qty||[]).forEach(function(q,i){
-      q=Number(q)||0; if(q<=0) return;
-      const d=dates[i]; if(!d) return;
+  const out={days:{}, last:'', miss:0, thru:'', est:[]};
+  if(!INB.ce) return out;
+  const st=INB.stk[ym];
+  if(st && st.days){
+    out.thru=st.through||'';
+    Object.keys(st.days).forEach(function(d){
+      const x=st.days[d];
+      out.days[d]={all:Number(x.all)||0, ce:Number(x.ce)||0, qty:Number(x.qty)||0, items:x.items||[], exact:true};
       if(d>out.last) out.last=d;
-      const x=out.days[d]||(out.days[d]={all:0,ce:0,qty:0});
-      x.qty+=q;
-      if(cost>0){ x.all+=q*cost/1.1; if(isCe) x.ce+=q*cost/1.1; }
-      else out.miss+=q;
     });
-  });
+  }
+  const j=INB.cache[ym];
+  if(j && j.metrics && Array.isArray(j.metrics.in)){
+    const dates=j.dates||[];
+    j.metrics.in.forEach(function(s){
+      if(!inbBrandOk(s.sn)) return;
+      const sku=String(s.id||s.c||'').trim();
+      const isCe=INB.ce.has(sku);
+      const cost=inbPrice(sku);
+      (s.qty||[]).forEach(function(q,i){
+        q=Number(q)||0; if(q<=0) return;
+        const d=dates[i]; if(!d) return;
+        if(out.thru && d<=out.thru) return;          // 입고상세가 있는 날까지는 정확값만
+        if(d>out.last) out.last=d;
+        const x=out.days[d]||(out.days[d]={all:0,ce:0,qty:0,items:null,exact:false});
+        x.qty+=q;
+        if(cost>0){ x.all+=q*cost/1.1; if(isCe) x.ce+=q*cost/1.1; }
+        else out.miss+=q;
+      });
+    });
+    out.est=Object.keys(out.days).filter(function(d){ return !out.days[d].exact; }).sort();
+  }
   return out;
 }
 function inbFetchJson(url){
   return fetch(url,{cache:'no-cache'}).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; });
 }
 function inbLoadMonth(ym){
-  if(INB.cache[ym]!==undefined) return Promise.resolve(INB.cache[ym]);
-  return inbFetchJson('/data/sales-sku/'+ym+'.json').then(function(j){ INB.cache[ym]=j; return j; });
+  const a=INB.cache[ym]!==undefined ? Promise.resolve(INB.cache[ym])
+    : inbFetchJson('/data/sales-sku/'+ym+'.json').then(function(j){ INB.cache[ym]=j; return j; });
+  const b=INB.stk[ym]!==undefined ? Promise.resolve(INB.stk[ym])
+    : inbFetchJson('/data/stocked/'+ym+'.json').then(function(j){ INB.stk[ym]=j; return j; });
+  return Promise.all([a,b]);
 }
-function inbSetMonth(ym){ INB.ym=ym; inbLoadMonth(ym).then(inbRender); inbRender(); }
-function inbToggleDays(){ INB.open=!INB.open; inbRender(); }
+function inbSetMonth(ym){ INB.ym=ym; INB.day=''; inbLoadMonth(ym).then(inbRender); inbRender(); }
+function inbToggleDays(){ INB.open=!INB.open; if(!INB.open) INB.day=''; inbRender(); }
+function inbPickDay(d){ INB.day=(INB.day===d)?'':d; inbRender(); }
 
 function inbRender(){
   const el=document.getElementById('inb-panel');
@@ -2635,18 +2680,19 @@ function inbRender(){
   const tdy=inbTodayTotal();
   const [yy,mm]=ym.split('-');
   const idx=INB.months.indexOf(ym);
-  const loaded=INB.cache[ym]!==undefined && INB.ce;
+  const loaded=INB.cache[ym]!==undefined && INB.stk[ym]!==undefined && INB.ce;
   const hasToday=tdy.rows>0;
   /* 총 입고액 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후이고 이 달일 때만) → '리스트 날짜까지'.
      예) 실입고 12/16까지 + 12/17 리스트 = 12/17까지 / 09:40 갱신 후 실입고 12/17까지 + 12/18 리스트 = 12/18까지 */
-  const cov=[act.last||'', INB.asOf||''].sort().pop();          // 실입고 반영일 (index.json 갱신일-1, 주말 0건 대비)
+  const cov=[act.last||'', act.thru||'', INB.asOf||''].sort().pop();   // 실입고 반영일 (입고상세 마지막 날 / 판매DB 갱신일-1)
   const addToday=hasToday && listDate.slice(0,7)===ym && (!cov || listDate>cov);
   const aAll=rAll+(addToday?tdy.all:0), aCe=rCe+(addToday?tdy.ce:0);
   const gapDay=inbAddDays(listDate,-1);
-  const lag=addToday && cov && cov<gapDay;   // 리스트 전날 실입고가 아직 반영 전(매일 09:40 갱신)
-  const asOf=addToday ? `${inbMD(listDate)}까지${lag?` <span title="실입고 데이터가 ${inbMD(cov)}까지만 반영됨 (매일 09:40 갱신)">(${inbMD(gapDay)} 실입고 반영 전)</span>`:''}`
+  const lag=addToday && cov && cov<gapDay;   // 리스트 전날 실입고가 아직 반영 전
+  const asOf=addToday ? `${inbMD(listDate)}까지${lag?` <span title="실입고가 ${inbMD(cov)}까지만 반영됨 (쿠팡 입고상세 매일 아침 갱신)">(${inbMD(gapDay)} 실입고 반영 전)</span>`:''}`
             : (act.last ? `${inbMD(act.last)}까지` : (loaded?'입고 없음':'불러오는 중…'));
-  const sumTip=`실입고 ${act.last?inbMD(act.last)+'까지':'없음'}: 모든 카테고리 ${inbNum(rAll)}원 · 가전디지털 ${inbNum(rCe)}원`
+  const srcTxt=act.thru ? ('쿠팡 입고상세 '+inbMD(act.thru)+'까지'+(act.est.length?' + '+act.est.map(inbMD).join(',')+' 판매DB 추정':'')) : '판매DB 입고수량 추정';
+  const sumTip=`실입고 ${act.last?inbMD(act.last)+'까지':'없음'} (${srcTxt}, 오아/보아르): 모든 카테고리 ${inbNum(rAll)}원 · 가전디지털 ${inbNum(rCe)}원`
     +(addToday?`\n+ ${inbMD(listDate)} 발주리스트: 모든 카테고리 ${inbNum(tdy.all)}원 · 가전디지털 ${inbNum(tdy.ce)}원`:'')
     +(act.miss>0?`\n단가를 찾지 못한 ${act.miss.toLocaleString()}개는 빠져 있습니다`:'');
   const tLbl=(listDate===today) ? `오늘(${inbMD(today)}) 입고` : `발주리스트(${inbMD(listDate)}) 입고`;
@@ -2659,7 +2705,7 @@ function inbRender(){
   h+=`<span></span><span class="h"><b>총 입고액(-VAT)</b> · ${asOf}</span>`
     +(hasToday?`<span class="h" title="발주 ${tdy.po}건"><b>${tLbl}(-VAT)</b></span>`:'<span></span>');
   h+=`<span class="l">모든 카테고리 기준</span><span class="v">${inbNum(aAll)}원</span>`
-    +(hasToday?`<span class="v" title="VAT 포함 ${inbNum(tdy.allVat)}원 (발주번호 금액 합계)">${inbNum(tdy.all)}원</span>`:'<span></span>');
+    +(hasToday?`<span class="v" title="VAT 포함 ${inbNum(tdy.allVat)}원 (오아/보아르)">${inbNum(tdy.all)}원</span>`:'<span></span>');
   h+=`<span class="l ce">가전디지털 기준</span><span class="v ce">${inbNum(aCe)}원</span>`
     +(hasToday?`<span class="v ce">${inbNum(tdy.ce)}원</span>`:'<span></span>');
   h+='</div>';
@@ -2671,7 +2717,7 @@ function inbRender(){
   if(Array.isArray(lows) && lows.length){
     const rates=INB.tiers.rates||[1,1.5,2,2.5,3];
     let hit=-1; lows.forEach(function(lo,i){ if(aCe>lo) hit=i; });
-    h+='<div class="inb-tiers" title="가전디지털 총 입고액(-VAT)이 구간 금액을 넘으면 그 구간. 정산 탭은 반출을 빼서 계산합니다.">';
+    h+='<div class="inb-tiers">';
     h+=`<div class="cap"><span class="t">성장장려금 구간</span><span class="s">가전디지털 기준</span>${hit>=0?`<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>`:'<span class="s">1구간 미만</span>'}</div>`;
     lows.forEach(function(lo,i){
       const prev=i>0 ? lows[i-1] : 0;
@@ -2689,9 +2735,12 @@ function inbRender(){
     const keys=Object.keys(act.days).filter(function(d){ return act.days[d].all>0; }).sort();
     if(keys.length || addToday){
       h+='<div class="inb-days">';
+      if(act.thru) h+='<div class="inb-days-cap">쿠팡 입고상세내역 기준 · 오아/보아르 · 날짜를 누르면 상품별 금액</div>';
       keys.forEach(function(d){
         const a=act.days[d];
-        h+=`<div class="inb-day" title="${d} 입고 ${a.qty.toLocaleString()}개 · -VAT"><div class="d"><b>${inbMD(d)}</b> ${inbWd(d)}</div>`
+        if(a.exact) h+=`<div class="inb-day x${INB.day===d?' sel':''}" role="button" tabindex="0" onclick="inbPickDay('${d}')" onkeydown="if(event.key==='Enter')inbPickDay('${d}')">`;
+        else h+=`<div class="inb-day" title="판매DB 입고수량 × 단가 추정 · 입고상세 반영 전">`;
+        h+=`<div class="d"><b>${inbMD(d)}</b> ${inbWd(d)}${a.exact?'':' <i>추정</i>'}</div>`
           +`<div class="a"><span>전체</span>${inbNum(a.all)}</div><div class="a ce"><span>가전</span>${inbNum(a.ce)}</div></div>`;
       });
       if(addToday) h+=`<div class="inb-day today" title="${listDate} 발주리스트 입고수량 기준 · -VAT"><div class="d"><b>${inbMD(listDate)}</b> ${inbWd(listDate)} ${listDate===today?'오늘':'리스트'}</div>`
@@ -2699,6 +2748,20 @@ function inbRender(){
       h+='</div>';
     } else {
       h+=`<div class="inb-empty">${loaded?'이 달 입고 내역이 아직 없습니다.':'불러오는 중…'}</div>`;
+    }
+    const sel=INB.day && act.days[INB.day];
+    if(sel && sel.exact){
+      const d=INB.day, items=sel.items||[];
+      h+=`<div class="inb-items"><div class="hd"><b>${inbMD(d)} (${inbWd(d)}) 입고상세</b>`
+        +`<span>${items.length.toLocaleString()}개 SKU · ${sel.qty.toLocaleString()}개</span>`
+        +`<span>모든 카테고리 <b>${inbNum(sel.all)}원</b></span><span class="ce">가전디지털 <b>${inbNum(sel.ce)}원</b></span>`
+        +`<button type="button" class="inb-toggle" onclick="inbPickDay('')">닫기</button></div>`;
+      h+='<div class="tb"><table><thead><tr><th>SKU ID</th><th>상품명</th><th class="n">수량</th><th class="n">금액(-VAT)</th></tr></thead><tbody>';
+      items.forEach(function(it){
+        h+=`<tr><td>${escHtml(String(it[0]))}</td><td>${it[4]?'<em>가전</em>':''}${escHtml(String(it[1]))}</td>`
+          +`<td class="n">${(Number(it[2])||0).toLocaleString()}</td><td class="n">${inbNum(it[3])}</td></tr>`;
+      });
+      h+='</tbody></table></div></div>';
     }
   }
 
@@ -2720,10 +2783,12 @@ function inbInit(){
     inbFetchJson('/settlement/ce_skus.json'),
     inbFetchJson('/settlement/growth_tiers.json'),
     inbFetchJson('/settlement/unit_prices.json'),
+    inbFetchJson('/data/stocked/index.json'),
     inbLoadMonth(cur)
   ]).then(function(res){
-    const idx=res[0], ce=res[1], tiers=res[2], up=res[3];
+    const idx=res[0], ce=res[1], tiers=res[2], up=res[3], sidx=res[4];
     const ms=new Set((idx && Array.isArray(idx.months)) ? idx.months : []);
+    if(sidx && Array.isArray(sidx.months)) sidx.months.forEach(function(m){ ms.add(m); });
     ms.add(cur);
     INB.months=Array.from(ms).sort();
     INB.asOf=(idx && idx.updated_at) ? inbAddDays(String(idx.updated_at).slice(0,10), -1) : '';
