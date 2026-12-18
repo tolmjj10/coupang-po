@@ -731,56 +731,49 @@ function searchHay(r){
   return [r.sku, r.name, r.viid||m.viid, r.pid||m.pid].map(v=>v==null?'':String(v)).join(' ').toLowerCase();
 }
 
+function rowCls(r){ return r._new?'new-row':''; }
+function rowTr(r){
+  return `<tr data-id="${r._id}" class="${rowCls(r)}">`+COLS.map(c=>`<td class="${c.cls||''}">${renderCell(r,c)}</td>`).join('')+'</tr>';
+}
+function updateStatus(n){
+  document.getElementById('status').textContent=`총 ${rows.length.toLocaleString()}건${n!==rows.length?' · 필터 '+n.toLocaleString()+'건':''}`;
+}
 function render(){
-  const q=document.getElementById('fQ').value.trim().toLowerCase();
-  const fo=document.getElementById('fOwner').value;
-  const fs=document.getElementById('fStatus').value;
-
-  let list=rows.filter(r=>{
-    if(activeCat && r.cat!==activeCat) return false;
-    if(fo && r.owner!==fo) return false;
-    if(fs && r.status!==fs) return false;
-    if(q && !searchHay(r).includes(q)) return false;
-    return true;
-  });
-
-  /* 그룹 분리: SKU 있는 행 → 신제품(아직 SKU 미입력) → 방금 추가한 빈 행(_new/_tail) 순서.
-     행 추가 버튼으로 만든 행은 입력·자동저장 뒤에도 맨 하단 유지(_tail, 새로고침 전까지·저장 안 함). */
-  const _isNew   = r => String(r.sku||'').trim() === '신제품';
-  const _isFresh = r => r._new === true || r._tail === true;
-  let _skuList   = list.filter(r => !_isNew(r) && !_isFresh(r));
-  let _newList   = list.filter(r =>  _isNew(r) && !_isFresh(r));
-  let _freshList = list.filter(r =>  _isFresh(r));
-  if(sortKey){
-    const col=COLS.find(c=>c.k===sortKey);
-    const cmpFn=(a,b)=>{
-      const va=getCellValue(a,col), vb=getCellValue(b,col);
-      const na=Number(va), nb=Number(vb);
-      const bothNum=isFinite(na)&&isFinite(nb);
-      let cmp;
-      if(bothNum) cmp=na-nb;
-      else cmp=String(va==null?'':va).localeCompare(String(vb==null?'':vb),'ko');
-      return cmp*sortDir;
-    };
-    _skuList.sort(cmpFn);
-    _newList.sort(cmpFn);
-    // _freshList 는 정렬에서도 맨 하단 유지
-  }
-  list = _skuList.concat(_newList).concat(_freshList);
-
+  const list=currentFilteredRows();
   const tbody=document.getElementById('tbody');
   if(list.length===0){
     tbody.innerHTML=`<tr><td colspan="${COLS.length}" class="empty">표시할 데이터가 없습니다. 상단 [+ 행 추가] 또는 [xlsx에서 초기화]를 눌러주세요.</td></tr>`;
   } else {
-    tbody.innerHTML=list.map(r=>{
-      const cls=r._new?'new-row':'';
-      return `<tr data-id="${r._id}" class="${cls}">`+COLS.map(c=>{
-        const cell=renderCell(r,c);
-        return `<td class="${c.cls||''}">${cell}</td>`;
-      }).join('')+'</tr>';
-    }).join('');
+    tbody.innerHTML=list.map(rowTr).join('');
   }
-  document.getElementById('status').textContent=`총 ${rows.length.toLocaleString()}건${list.length!==rows.length?' · 필터 '+list.length.toLocaleString()+'건':''}`;
+  updateStatus(list.length);
+}
+
+/* 칸 하나 고칠 때마다 표 전체(600행+)를 다시 그리면 0.5초 넘게 멈추고, 그 사이 누른 다음 칸의 클릭도 사라졌다.
+   순서·필터 결과가 그대로면 바뀐 행의 바뀐 칸만 바꾸고, 새 행이 맨 끝에 붙는 경우엔 그 행만 붙인다. 그 외엔 전체 render(). */
+const _cellTmp=document.createElement('template');
+function patchRow(tr, r){
+  const cls=rowCls(r);
+  if(tr.className!==cls) tr.className=cls;
+  const tds=tr.children;
+  COLS.forEach((c,i)=>{
+    const td=tds[i]; if(!td) return;
+    _cellTmp.innerHTML=renderCell(r,c);
+    if(td.innerHTML!==_cellTmp.innerHTML) td.innerHTML=_cellTmp.innerHTML;
+  });
+}
+function refreshRows(changed){
+  const tbody=document.getElementById('tbody');
+  if(tbody.querySelector('td.empty')){ render(); return; }
+  const list=currentFilteredRows();
+  const trs=tbody.querySelectorAll('tr[data-id]');
+  const n=trs.length;
+  if(n>list.length){ render(); return; }
+  for(let i=0;i<n;i++){ if(trs[i].dataset.id!==list[i]._id){ render(); return; } }
+  const ids=new Set((changed||[]).filter(Boolean).map(r=>r._id));
+  for(let i=0;i<n;i++){ if(ids.has(list[i]._id)) patchRow(trs[i], list[i]); }
+  if(list.length>n) tbody.insertAdjacentHTML('beforeend', list.slice(n).map(rowTr).join(''));
+  updateStatus(list.length);
 }
 
 /* ─────────────────────────── edit ─────────────────────────── */
@@ -823,17 +816,18 @@ function initTableDelegation(){
       else if(act==='dup') duplicateRow(tr.dataset.id);
       return;
     }
-    const cell = e.target.closest('.editable');
+    const cell = e.target.closest('.editable')
+      || (e.target.tagName==='TD' ? e.target.querySelector(':scope > .editable') : null);
     if(cell){
       const tr = cell.closest('tr'); if(!tr) return;
-      startEdit(cell, tr.dataset.id);
+      startEdit(cell, tr.dataset.id, {open:true});
     }
   });
 }
 // 하위호환 no-op (기존 render() 내부 호출 대비)
 function attachEditors(){}
 
-function startEdit(el, id){
+function startEdit(el, id, opt){
   // 이미 편집 중이면 재진입하지 않음 → 브라우저 기본 캐럿 이동/부분 선택 그대로 동작
   if(el.getAttribute('contenteditable')==='true') return;
   if(el.querySelector('select')) return;
@@ -851,12 +845,14 @@ function startEdit(el, id){
     el.innerHTML='';
     el.appendChild(sel);
     sel.focus();
+    // 한 번 클릭으로 목록까지 펼침 (예전엔 칸이 select 로 바뀌기만 해서 한 번 더 눌러야 했음)
+    if(opt && opt.open && typeof sel.showPicker==='function'){ try{ sel.showPicker(); }catch(_){} }
     let done=false;
     const commit=()=>{
       if(done) return; done=true;
       const changed=(r[k]||'')!==(sel.value||'');
-      if(changed){ setValue(r,k,sel.value); markDirty(); render(); }
-      else { render(); }
+      if(changed){ setValue(r,k,sel.value); markDirty(); }
+      refreshRows([r]);
     };
     sel.addEventListener('change',commit);
     sel.addEventListener('blur',commit);
@@ -913,7 +909,7 @@ function startEdit(el, id){
         }
       }
       markDirty();
-      render();
+      refreshRows([r]);
     } else {
       // 변경 없음 → 전체 render 생략, 표시값만 원복 (hi 컬럼 볼드 스팬 재조립)
       restoreDisplay();
@@ -936,13 +932,13 @@ function addRow(){
   const r={_id:uid(),_new:true,_tail:true,owner:'',cat:'',sku:'',name:'',status:'',cost:null,price:null,origin:null,originN:null};
   rows.push(r);
   markDirty();
-  fillFilters();
   // 필터/검색이 걸려있으면 새 행이 안 보일 수 있으므로 클리어
   ['fQ','fOwner','fStatus'].forEach(id=>{ const el=document.getElementById(id); if(el&&el.value) el.value=''; });
   activeCat='';
   sortKey=null;
   document.querySelectorAll('#thead-row th').forEach(th=>th.classList.remove('asc','desc'));
-  render();
+  fillFilters();
+  refreshRows([]);  // 걸려 있던 필터·정렬이 없으면 새 행만 맨 끝에 붙음
   // 새 행으로 스크롤 + 첫 편집 셀 포커스
   requestAnimationFrame(()=>{
     const wrap=document.querySelector('.table-wrap');
@@ -950,7 +946,7 @@ function addRow(){
     const tr=document.querySelector(`tr[data-id="${r._id}"]`);
     if(tr){
       const cell=tr.querySelector('.editable');
-      if(cell) cell.click();
+      if(cell) startEdit(cell, r._id);
     }
   });
 }
@@ -1177,9 +1173,10 @@ async function save(){
     dirty=false;
     lastSavedAt=Date.now();
     // 저장 후 _new 배지 제거
+    const badged=rows.filter(r=>r._new);
     rows.forEach(r=>delete r._new);
-    // 편집 중이면 render() 생략 — 포커스/캐럿 끊김 방지
-    if(!isEditingActive()) render();
+    // 편집 중이면 render() 생략 — 포커스/캐럿 끊김 방지. 다른 곳 변경이 없으면 배지 지운 행만 갱신
+    if(!isEditingActive()){ if(changedByOthers) render(); else refreshRows(badged); }
     showToast(changedByOthers ? '저장 완료 · 다른 곳에서 바뀐 값도 반영' : '저장 완료');
   } catch(e){
     console.error(e);
@@ -1300,8 +1297,11 @@ async function loadViidPidForMargin(){
         pid:  pidCol>=0?String(row[pidCol]||'').trim():''
       };
     }
+    const vpSig=JSON.stringify(map);
+    const mapChanged=vpSig!==window.__vpSig;
+    window.__vpSig=vpSig;
     window.viidMap=map;
-    try { localStorage.setItem(VP_CACHE_KEY, JSON.stringify(map)); } catch(_){}
+    try { localStorage.setItem(VP_CACHE_KEY, vpSig); } catch(_){}
     console.log('[margin] VIID/PID 매핑 로드', Object.keys(map).length, '건');
     // rows에 viid/pid 비어있으면 매핑에서 backfill
     let filled=0;
@@ -1319,7 +1319,9 @@ async function loadViidPidForMargin(){
       dirty=true;  // 자동 저장 트리거
       if(typeof updateSaveInfo==='function') updateSaveInfo();
     }
-    if(typeof render==='function') render();
+    // 5분마다 표 전체를 다시 그리면 입력 중 끊김 → 매핑·행 값이 바뀐 경우에만, 편집 중이면 끝난 뒤에
+    const rerender=()=>{ if(typeof isEditingActive==='function' && isEditingActive()) setTimeout(rerender, 3000); else if(typeof render==='function') render(); };
+    if(filled>0 || mapChanged) rerender();
   } catch(e){
     console.warn('[margin] loadViidPid 실패:', e.message);
   }
