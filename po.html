@@ -972,6 +972,10 @@ function processSalesFile(json, dateCol, skuCol, outCol, stockCol){
     return nb-na;
   });
   const recentDates=allDates.slice(0,7); // 최근 7일 (평균계산용, 표시는 5일)
+  const recentSet=new Set(recentDates);
+  /* DOC 보조: 최근 7일 평균이 0인데 재고가 있으면 14일 판매로 계산 → SKU별 14일 판매 합·일수 (pivot 과 따로 둬서 매칭 판정엔 영향 없음) */
+  const docSet=new Set(allDates.slice(0,14));
+  const out14={};
 
   /* SKU ID별·날짜별 집계 (센터 합산) */
   const pivot={};
@@ -979,7 +983,11 @@ function processSalesFile(json, dateCol, skuCol, outCol, stockCol){
     const skuId=norm(row[skuCol]);
     if(!skuId)return;
     const dk=String(row[dateCol]||'').trim();
-    if(!recentDates.includes(dk))return;
+    if(docSet.has(dk)){
+      const o=out14[skuId]||(out14[skuId]={sum:0,days:new Set()});
+      o.sum+=(parseNum(row[outCol])||0); o.days.add(dk);
+    }
+    if(!recentSet.has(dk))return;
     if(!pivot[skuId]) pivot[skuId]={dates:{}};
     if(!pivot[skuId].dates[dk]) pivot[skuId].dates[dk]={out:0,stock:0};
     pivot[skuId].dates[dk].out  +=(parseNum(row[outCol])||0);
@@ -989,6 +997,7 @@ function processSalesFile(json, dateCol, skuCol, outCol, stockCol){
   return {
     pivot,
     dates: recentDates,                     // 최신→오래된 순, 최대 7개
+    out14: Object.fromEntries(Object.entries(out14).map(([k,o])=>[k,{sum:o.sum,n:o.days.size}])),
     dateLabels: recentDates.map(fmt8toMD),  // ["5/11","5/10",...]
     allDateCount: allDates.length,
   };
@@ -1385,10 +1394,23 @@ function runMatch(){
     const avgSales=avgSalesRaw===null?null:Math.round(avgSalesRaw);
     /* 현재고: 가장 최신 날짜의 stock */
     const curStock=pivotEntry?.dates[dates[0]]?.stock??null;
-    /* DOC: 현재고/표시평균(반올림) — 화면 값과 정확히 일치하도록 avgSales 사용 */
-    const doc=(curStock!==null && avgSales!==null && avgSales>0)
-      ? Math.round((curStock/avgSales)*10)/10
-      : 0;
+    /* DOC: 현재고/표시평균(반올림) — 화면 값과 정확히 일치하도록 avgSales 사용.
+       표시평균이 0(최근 7일 거의 안 팔림)인데 재고가 있으면 0 이 아니라 14일 판매 기준으로 계산하고,
+       14일 동안 한 개도 안 팔렸으면 '현재고 × 14일' 이상이라는 뜻으로 + 를 붙인다 (예: 재고 2개 → 28.0+) */
+    let doc=0, docPlus=false, docNote='';
+    if(curStock!==null && avgSales!==null && avgSales>0){
+      doc=Math.round((curStock/avgSales)*10)/10;
+    } else if(curStock!==null && curStock>0){
+      const o14=sp?.out14?.[norm(orderSku)];
+      const n14=o14?o14.n:0, s14=o14?o14.sum:0;
+      if(s14>0){
+        doc=Math.round((curStock/(s14/n14))*10)/10;
+        docNote=`최근 7일 평균 0 → ${n14}일 판매 ${s14.toLocaleString()}개 기준`;
+      } else if(n14>0){
+        doc=curStock*n14; docPlus=true;
+        docNote=`${n14}일 동안 판매 없음 → 현재고 ${curStock.toLocaleString()}개 × ${n14}일 이상`;
+      }
+    }
 
     let status='unknown';
     if(stockQty!==null){
@@ -1420,7 +1442,7 @@ function runMatch(){
       diff:stockQty!==null?stockQty-orderQty:null,
       noMaster:!masterEntry && !marginMatched && !procodeFromName,
       noStock:(!!masterEntry||marginMatched||procodeFromName) && !stockEntry,
-      curStock, dailySales, avgSales, doc,
+      curStock, dailySales, avgSales, doc, docPlus, docNote,
       hasSalesMatch:!!pivotEntry,
       transit: transitQty,
       price: masterEntry?.price||0,
@@ -1659,7 +1681,7 @@ function renderAll(){
           :`<span class="avg-cell">${r.avgSales}</span>`;
         const docVal=r.doc??0;
         const docLow=(r.doc!==null && r.doc!==undefined && r.doc<10)?' doc-low':'';
-        const docDisp=`<span class="doc-cell${docLow}">${docVal.toFixed(1)}</span>`;
+        const docDisp=`<span class="doc-cell${docLow}"${r.docNote?` title="${escHtml(r.docNote)}"`:''}>${docVal.toFixed(1)}${r.docPlus?'+':''}</span>`;
         curStockCell=`<td class="col-num-u td-curstk">${curHtml}</td><td class="col-num-u td-doc">${docDisp}</td>`;
         salesCells=`
           ${dayCells}
