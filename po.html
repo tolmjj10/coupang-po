@@ -186,6 +186,15 @@ body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif
 .inb-items th { position: sticky; top: 0; background: #f6f3ee; text-align: left; font-weight: 600; color: var(--text-muted); padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .inb-items td { padding: 4px 8px; border-bottom: 1px solid #f0ece5; color: var(--text); }
 .inb-items .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 패널 접기: 오른쪽 위 토글, 접으면 한 줄 요약 (브라우저별 기억, 기본 펼침) */
+.inb-fold { align-self: flex-start; width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); border-radius: 6px; cursor: pointer; font-size: 10px; line-height: 1; font-family: inherit; flex-shrink: 0; }
+.inb-fold:hover { background: var(--accent-light); color: var(--text); }
+.inb-mini { padding: 6px 14px; gap: 12px; flex-wrap: nowrap; }
+.inb-mini .t { font-size: 12px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.inb-mini .s { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.inb-mini .s b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.inb-mini .s .ce { color: #6b5f47; }
+.inb-mini .inb-fold { align-self: center; margin-left: auto; }
 .inb-items td em { font-style: normal; font-size: 9.5px; font-weight: 700; color: #6b5f47; background: #f3ede2; border-radius: 4px; padding: 0 4px; margin-right: 5px; }
 
 /* ── PO TOOLBAR (프로모션 스타일) ── */
@@ -2562,7 +2571,8 @@ async function saveResult(mode){
    오늘 입고 = 지금 발주리스트(오아/보아르) 입고수량 × 매입가 ÷ 1.1. 입고수량을 고치면 바로 바뀜.
    총 입고액 = 실입고 + 발주리스트(리스트 날짜가 실입고 반영일 이후일 때) → '리스트 날짜까지'.
    성장장려금 구간 = growth_tiers.json 에 구간이 있는 달(2026-12, 2027-01~)만, 날짜별 보기 왼쪽. 가전디지털 총 입고액으로 판정. */
-const INB={ months:[], ym:'', cache:{}, stk:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, asOf:'', raf:0, open:false, day:'' };
+const INB={ months:[], ym:'', cache:{}, stk:{}, ce:null, tiers:null, unit:null, csv:null, csvSrc:null, asOf:'', raf:0, open:false, day:'',
+  fold:(function(){ try{ return localStorage.getItem('po_inb_fold')==='1'; }catch(e){ return false; } })() };
 /* 브랜드: 오아/보아르만. 정산 탭 EXCLUDED_BRAND_KEYWORDS · scripts/build_stocked.py brand_of 와 같은 규칙 */
 const INB_EXCL=['뉴트리','삼대오백','매시브','엠엑시브','mxssive','바이퍼','온살','루메어카이브','루메아카이브'];
 function inbBrandOk(name){
@@ -2669,6 +2679,11 @@ function inbLoadMonth(ym){
 function inbSetMonth(ym){ INB.ym=ym; INB.day=''; inbLoadMonth(ym).then(inbRender); inbRender(); }
 function inbToggleDays(){ INB.open=!INB.open; if(!INB.open) INB.day=''; inbRender(); }
 function inbPickDay(d){ INB.day=(INB.day===d)?'':d; inbRender(); }
+function inbToggleFold(){
+  INB.fold=!INB.fold;
+  try{ localStorage.setItem('po_inb_fold', INB.fold?'1':'0'); }catch(e){}
+  inbRender();
+}
 
 function inbRender(){
   const el=document.getElementById('inb-panel');
@@ -2696,6 +2711,20 @@ function inbRender(){
     +(addToday?`\n+ ${inbMD(listDate)} 발주리스트: 모든 카테고리 ${inbNum(tdy.all)}원 · 가전디지털 ${inbNum(tdy.ce)}원`:'')
     +(act.miss>0?`\n단가를 찾지 못한 ${act.miss.toLocaleString()}개는 빠져 있습니다`:'');
   const tLbl=(listDate===today) ? `오늘(${inbMD(today)}) 입고` : `발주리스트(${inbMD(listDate)}) 입고`;
+  const lows=INB.tiers && INB.tiers.tiers && INB.tiers.tiers[ym];
+  const hasTiers=Array.isArray(lows) && lows.length>0;
+  const rates=(INB.tiers && INB.tiers.rates)||[1,1.5,2,2.5,3];
+  let hit=-1; if(hasTiers) lows.forEach(function(lo,i){ if(aCe>lo) hit=i; });
+
+  if(INB.fold){
+    el.innerHTML='<div class="inb-row inb-mini">'
+      +`<span class="t">${yy}년 ${parseInt(mm,10)}월 입고액${hasTiers?' · 성장장려금':''}</span>`
+      +`<span class="s">총 입고액(-VAT) ${asOf.replace(/<[^>]*>/g,'')} · 모든 카테고리 <b>${inbNum(aAll)}원</b> · <span class="ce">가전디지털 <b>${inbNum(aCe)}원</b></span>`
+      +(hasTiers?` · ${hit>=0?`현재 <b>${hit+1}구간 (${rates[hit]}%)</b>`:'1구간 미만'}`:'')+'</span>'
+      +'<button type="button" class="inb-fold" onclick="inbToggleFold()" aria-expanded="false" aria-label="입고액 패널 펼치기" title="펼치기">▼</button></div>';
+    el.hidden=false;
+    return;
+  }
 
   let h='<div class="inb-row">';
   h+=`<div class="inb-nav"><button type="button" onclick="inbSetMonth(INB.months[${idx-1}])" ${idx>0?'':'disabled'} aria-label="이전 달">◀</button>`
@@ -2713,10 +2742,7 @@ function inbRender(){
 
   /* 성장장려금 구간(growth_tiers.json 에 있는 달: 2026-12, 2027-01~): 날짜별 보기 왼쪽.
      가전디지털 총 입고액(-VAT, 오늘 포함)으로 판정. 막대 = 직전 구간 금액(1구간은 0원)에서 이 구간까지 */
-  const lows=INB.tiers && INB.tiers.tiers && INB.tiers.tiers[ym];
-  if(Array.isArray(lows) && lows.length){
-    const rates=INB.tiers.rates||[1,1.5,2,2.5,3];
-    let hit=-1; lows.forEach(function(lo,i){ if(aCe>lo) hit=i; });
+  if(hasTiers){
     h+='<div class="inb-tiers">';
     h+=`<div class="cap"><span class="t">성장장려금 구간</span><span class="s">가전디지털 기준</span>${hit>=0?`<em>현재 ${hit+1}구간 (${rates[hit]}%)</em>`:'<span class="s">1구간 미만</span>'}</div>`;
     lows.forEach(function(lo,i){
@@ -2729,6 +2755,7 @@ function inbRender(){
     h+='</div>';
   }
   h+=`<button type="button" class="inb-toggle" onclick="inbToggleDays()">날짜별 ${INB.open?'접기 ▲':'보기 ▼'}</button>`;
+  h+='<button type="button" class="inb-fold" onclick="inbToggleFold()" aria-expanded="true" aria-label="입고액 패널 접기" title="접기">▲</button>';
   h+='</div></div>';
 
   if(INB.open){
