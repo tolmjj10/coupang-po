@@ -888,11 +888,12 @@ function startEdit(el, id, opt){
       if(k==='originN') applyOriginNEdit(r, prevVal);
       else if(k==='origin'){ if(newVal==null) delete r.originDate; else r.originDate=todayKST(); }
       /* 소비자가가 바뀌면 매입가를 자동 갱신.
-         - 기존 SKU: 마진율 31% (=소비자가×0.69)
-         - 신제품(sku='신제품'): 마진율 30% (=소비자가×0.70)
+         - 기존 SKU(SKU#가 숫자): 마진율 31% (=소비자가×0.69)
+         - 신제품(SKU# 빈칸·'신제품' 등 숫자 아님): 마진율 30% (=소비자가×0.70)
+           ※ '+ 추가'로 만든 행은 SKU#가 빈칸이라 예전엔 31%로 빠졌음 → 숫자 SKU 여부로 판별
          매입가만 단독으로 수정한 경우엔 그 값이 그대로 저장됨. */
       if(k==='price' && typeof newVal==='number' && isFinite(newVal)){
-        const isNewProduct = String(r.sku||'').trim() === '신제품';
+        const isNewProduct = !/^\d+$/.test(String(r.sku||'').trim());
         const rate = isNewProduct ? 0.70 : 0.69;
         r.cost=Math.round(newVal*rate);
       }
