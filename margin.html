@@ -2161,7 +2161,9 @@ document.getElementById('pcSave').addEventListener('click', ()=>{ pcSaveRemote()
 
 /* ─────────── ERP 원가 변경 팝업 ───────────
    매일 아침 scripts/sync_erp_cost.py 가 ERP '제품 현황 조회' 원가와 비교해 바뀐 원가(NEW)를 저장하고
-   /api/margin-sync 에 기록한다. 그날 마진테이블을 열면 바뀐 목록을 보여 준다. */
+   /api/margin-sync 에 기록한다. 그날 마진테이블을 열면 바뀐 목록을 보여 준다.
+   2026-12-22~: 기준은 어제(직전) ERP 파일(prevDate). 그 대비 원가가 바뀐 상품(changes)이 없으면 팝업을 띄우지 않는다.
+   (ERP는 그대로인데 마진테이블만 달라 맞춘 행은 resynced 로 따로 기록돼 팝업에 안 나옴) */
 const ERP_POP_HIDE_KEY='margin_erp_pop_hide';
 async function showErpSyncPopup(){
   try{
@@ -2173,29 +2175,33 @@ async function showErpSyncPopup(){
     const todays=(Array.isArray(log)?log:[]).filter(e=>e && e.date===today).reverse();
     const changes=todays.flatMap(e=>Array.isArray(e.changes)?e.changes:[]);
     const fills=todays.flatMap(e=>Array.isArray(e.priceFills)?e.priceFills:[]);
-    if(!changes.length && !fills.length) return;
+    if(!changes.length) return;   // 어제 대비 원가 바뀐 게 없으면 팝업 없음
+    const prevDate=(todays.map(e=>e.prevDate).filter(Boolean)[0])||'';
+    const ystd=(()=>{ const d=new Date(today+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-1); return d.toISOString().slice(0,10); })();
+    const baseTxt=prevDate ? (prevDate===ystd ? `어제(${fmtShortDate(prevDate)}) 대비 ` : `${fmtShortDate(prevDate)} 대비 `) : '';
     // 같은 날 여러 번 돌았으면 상품별 마지막 값만
     const byKey=new Map();
-    changes.forEach(c=>{ const k=(c.sku||'')+'|'+(c.name||''); const prev=byKey.get(k); byKey.set(k, prev? {...c, before:prev.before} : c); });
+    changes.forEach(c=>{ const k=(c.sku||'')+'|'+(c.name||''); const prev=byKey.get(k); byKey.set(k, prev? {...c, before:prev.before, prev:(prev.prev!=null?prev.prev:c.prev)} : c); });
     const list=[...byKey.values()];
     const fillMap=new Map();
     fills.forEach(c=>fillMap.set((c.sku||'')+'|'+(c.name||''), c));
     const fillList=[...fillMap.values()];
     const md=fmtShortDate(today);
     const goQ=c=>esc(c.sku&&/^\d+$/.test(String(c.sku))?c.sku:(c.name||''));
-    const title=list.length&&fillList.length
-      ? `오늘(${md}) ERP 원가 변경 ${list.length}개 · 소비자가 채움 ${fillList.length}개`
-      : (list.length ? `오늘(${md}) ERP 원가가 바뀐 상품 ${list.length}개` : `오늘(${md}) 빈 소비자가를 ERP 판매가로 채운 상품 ${fillList.length}개`);
+    const title=fillList.length
+      ? `${baseTxt}오늘(${md}) ERP 원가 변경 ${list.length}개 · 소비자가 채움 ${fillList.length}개`
+      : `${baseTxt}오늘(${md}) ERP 원가가 바뀐 상품 ${list.length}개`;
     const desc=[list.length?'ERP 제품 현황 조회의 원가를 원가(NEW)에 넣었습니다. 바뀌기 전 값은 원가 칸으로 옮겼습니다.':'',
                 fillList.length?'소비자가가 비어 있던 상품은 ERP 판매가로 채웠습니다 (값이 있던 상품은 그대로).':'',
                 '행을 누르면 그 상품으로 이동합니다.'].filter(Boolean).join(' ');
     const costTable=!list.length?'':`<table>
-        <thead><tr><th>상품명</th><th>이전 원가(NEW)</th><th>ERP 원가</th><th>증감</th></tr></thead>
+        <thead><tr><th>상품명</th><th>${prevDate?(prevDate===ystd?'어제 원가':`${fmtShortDate(prevDate)} 원가`):'이전 원가(NEW)'}</th><th>오늘 ERP 원가</th><th>증감</th></tr></thead>
         <tbody>${list.map(c=>{
-          const b=Number(c.before), a=Number(c.after);
-          const d=(isFinite(a)&&isFinite(b))? a-b : null;
+          const bv=c.prev!=null?c.prev:c.before;
+          const b=Number(bv), a=Number(c.after);
+          const d=(bv!=null&&isFinite(a)&&isFinite(b))? a-b : null;
           const dh=d==null?'':(d>0?`<span class="up">▲ ${fmtInt(d)}</span>`:(d<0?`<span class="down">▼ ${fmtInt(-d)}</span>`:'<span class="zero">0</span>'));
-          return `<tr class="go" data-q="${goQ(c)}"><td class="name">${esc(c.name||'')}<small>${esc(c.sku||'')}</small></td><td>${c.before==null?'':fmtInt(b)}</td><td><b>${fmtInt(a)}</b></td><td>${dh}</td></tr>`;
+          return `<tr class="go" data-q="${goQ(c)}"><td class="name">${esc(c.name||'')}<small>${esc(c.sku||'')}</small></td><td>${bv==null?'':fmtInt(b)}</td><td><b>${fmtInt(a)}</b></td><td>${dh}</td></tr>`;
         }).join('')}</tbody>
       </table>`;
     const fillTable=!fillList.length?'':`<table>

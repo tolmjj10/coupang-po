@@ -8,6 +8,10 @@
     원가 ← 지금 원가(NEW) (날짜도 같이; 오늘 이미 바뀐 값이면 옮기지 않음)
     원가(NEW) ← ERP 원가, originNDate = 오늘, originNSrc = 'erp'
 - 바뀐 목록은 /api/margin-sync 에 남긴다 → margin.html 이 그날 팝업으로 보여 준다.
+  2026-12-22~: 팝업 기준은 '어제(직전) ERP 파일'. 직전 파일 대비 ERP 원가가 실제로 바뀐 상품만 changes 에 넣는다.
+  ERP는 그대로인데 마진테이블 원가(NEW)만 달랐던 행(직접 수정 등)도 ERP 값으로 맞추되, resynced 에만 남겨 팝업엔 안 뜬다.
+  직전 파일은 data/ 에 남아 있는 날짜가 앞선 파일(run_daily 가 동기화 뒤에 지움) → 없으면 git 이력에서 꺼낸다.
+  직전 파일을 못 찾으면 예전처럼 마진테이블과 다른 것 전부를 changes 로 남긴다.
 - 같은 제품의 ERP 상품코드 → 프로코드(procode), 모델명 → model 도 채운다 (2026-12-17~).
   발주리스트(SKU→프로코드)와 마진테이블 팝오버가 이 값을 쓴다 → GitHub 마진테이블.xlsx 불필요.
   ERP에 없는 상품(묶음상품 등)은 기존 값/직접 입력값을 그대로 둔다.
@@ -19,7 +23,9 @@ import collections
 import datetime
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -88,6 +94,61 @@ def read_erp(path):
     return erp, n
 
 
+ERP_NAME_RE = re.compile(r'^제품 현황 조회_(\d{4}-\d{2}-\d{2})\.xlsx$')
+
+
+def find_prev_erp(xlsx, today):
+    """오늘 파일보다 날짜가 앞선 가장 최근 '제품 현황 조회_YYYY-MM-DD.xlsx' → (경로, 날짜). 못 찾으면 (None, None).
+    1) 같은 폴더(data/)에 남아 있는 파일  2) 없으면 git 이력(run_daily 가 지난 파일을 git rm 하므로)에서 꺼냄."""
+    m = ERP_NAME_RE.match(xlsx.name)
+    cur = m.group(1) if m else today
+    on_disk = sorted(((ERP_NAME_RE.match(f.name).group(1), f) for f in xlsx.parent.glob('제품 현황 조회_*.xlsx')
+                      if ERP_NAME_RE.match(f.name) and ERP_NAME_RE.match(f.name).group(1) < cur), reverse=True)
+    if on_disk:
+        return on_disk[0][1], on_disk[0][0]
+    try:
+        out = subprocess.run(['git', '-c', 'core.quotepath=false', 'log', '--diff-filter=A', '--name-only',
+                              '--format=@%H', '--', 'data/'], cwd=PO_ROOT, capture_output=True, timeout=60)
+        best = None
+        commit = None
+        for line in out.stdout.decode('utf-8', 'replace').splitlines():
+            line = line.strip()
+            if line.startswith('@'):
+                commit = line[1:]
+                continue
+            mm = ERP_NAME_RE.match(Path(line).name) if line.startswith('data/') else None
+            if mm and mm.group(1) < cur and (best is None or mm.group(1) > best[0]):
+                best = (mm.group(1), commit, line)
+        if not best:
+            return None, None
+        blob = subprocess.run(['git', 'show', f'{best[1]}:{best[2]}'], cwd=PO_ROOT, capture_output=True, timeout=60)
+        if blob.returncode != 0 or not blob.stdout:
+            return None, None
+        tmp = Path(tempfile.gettempdir()) / f'erp_prev_{best[0]}.xlsx'
+        tmp.write_bytes(blob.stdout)
+        return tmp, best[0]
+    except Exception as e:
+        print(f'직전 ERP 파일 git 조회 실패: {e}')
+        return None, None
+
+
+def split_by_prev(changes, prev_erp):
+    """원가 다름 목록을 (직전 ERP 대비 실제로 바뀐 것, ERP는 그대로인데 마진테이블만 달랐던 것)으로 나눈다.
+    직전 파일에 없던 제품명은 새로 생긴 원가로 보고 바뀐 쪽에 넣는다."""
+    if prev_erp is None:
+        return changes, []
+    changed, resynced = [], []
+    for c in changes:
+        pc = prev_erp.get(key(c['name']), {}).get('cost') or set()
+        if len(pc) == 1 and next(iter(pc)) == c['after']:
+            resynced.append(c)
+        else:
+            if len(pc) == 1:
+                c = {**c, 'prev': next(iter(pc))}
+            changed.append(c)
+    return changed, resynced
+
+
 def plan(state, erp, today):
     """바뀔 행을 state 에 직접 반영하고 (원가 변경 목록, 비교 수, 프로코드/모델명 변경 수, 소비자가 채운 목록)을 돌려준다."""
     changes, compared, code_changes, price_fills = [], 0, 0, []
@@ -138,6 +199,17 @@ def main():
     today = today_kst()
     erp, n_erp = read_erp(xlsx)
     print(f'ERP 제품 현황: {n_erp}행, 제품명 {len(erp)}개 ({xlsx.name})')
+    prev_path, prev_date = find_prev_erp(xlsx, today)
+    prev_erp = None
+    if prev_path:
+        try:
+            prev_erp, _ = read_erp(prev_path)
+            print(f'팝업 기준(직전 ERP 파일): {prev_date} ({prev_path.name})')
+        except (SystemExit, Exception) as e:
+            print(f'직전 ERP 파일을 읽지 못함({prev_path.name}): {e} → 마진테이블 기준으로 팝업')
+            prev_erp, prev_date = None, None
+    else:
+        print('직전 ERP 파일 없음 → 마진테이블 기준으로 팝업')
 
     for attempt in range(3):
         raw = http('GET', '/api/margin-state')
@@ -151,8 +223,13 @@ def main():
             return 0
         if len(changes) > compared * MAX_CHANGE_RATIO:
             raise SystemExit(f'비교 {compared}개 중 {len(changes)}개가 바뀜 — 비정상으로 보고 저장 안 함')
-        for c in changes:
+        changed, resynced = split_by_prev(changes, prev_erp)
+        if prev_erp is not None:
+            print(f'  └ {prev_date} ERP 대비 원가 바뀜 {len(changed)}개(팝업), ERP는 그대로·마진테이블만 달라 맞춤 {len(resynced)}개(팝업 제외)')
+        for c in changed:
             print(f"  {c['sku']:>10} {c['name']}: {c['before']} → {c['after']}")
+        for c in resynced:
+            print(f"  {c['sku']:>10} {c['name']}: {c['before']} → {c['after']} (ERP 변동 없음, 팝업 제외)")
         for c in price_fills:
             print(f"  {c['sku']:>10} {c['name']}: 소비자가 빈칸 → {c['after']}")
         if dry:
@@ -182,8 +259,10 @@ def main():
         print(f'저장 완료: 원가 {ok}/{len(changes)}개, 소비자가 {okp}/{len(price_fills)}개 반영 확인, '
               f'프로코드·모델명 {code_changes}칸 (백업 margin_state_{stamp}.json)')
         if changes or price_fills:
+            # 팝업은 changes(직전 ERP 대비 바뀐 것)가 있을 때만 뜬다. resynced 는 기록용
             http('POST', '/api/margin-sync', {'date': today, 'file': xlsx.name, 'compared': compared,
-                                               'changes': changes, 'priceFills': price_fills})
+                                               'prevDate': prev_date, 'prevFile': f'제품 현황 조회_{prev_date}.xlsx' if prev_date else None,
+                                               'changes': changed, 'resynced': resynced, 'priceFills': price_fills})
         return 0 if ok == len(changes) and okp == len(price_fills) else 1
     raise SystemExit('마진테이블이 계속 바뀌어 저장 못 함 — 다음 실행에서 다시 시도')
 
