@@ -384,7 +384,7 @@
           <span id="pcSaveInfo" class="save-info" style="margin-left:6px;font-size:11.5px;color:var(--hint);"></span>
         </div>
         <div class="search">
-          <span style="font-size:11.5px;color:var(--hint);">SKU# 입력 → 기존값 자동 채움 · 변경 판매가 입력 시 <b style="color:var(--text);">25% 마진</b>으로 매입가 자동 계산 · 완료 체크 시 마진테이블에 반영</span>
+          <span style="font-size:11.5px;color:var(--hint);">SKU# 입력 → 기존값 자동 채움 · 변경 판매가 입력 시 <b style="color:var(--text);">30% 마진</b>으로 매입가 자동 계산 · 완료 체크 시 마진테이블에 반영</span>
         </div>
       </div>
       <div class="table-wrap">
@@ -889,11 +889,11 @@ function startEdit(el, id, opt){
       else if(k==='origin'){ if(newVal==null) delete r.originDate; else r.originDate=todayKST(); }
       /* 소비자가가 바뀌면 매입가를 자동 갱신.
          - 기존 SKU: 마진율 31% (=소비자가×0.69)
-         - 신제품(sku='신제품'): 마진율 25% (=소비자가×0.75)
+         - 신제품(sku='신제품'): 마진율 30% (=소비자가×0.70)
          매입가만 단독으로 수정한 경우엔 그 값이 그대로 저장됨. */
       if(k==='price' && typeof newVal==='number' && isFinite(newVal)){
         const isNewProduct = String(r.sku||'').trim() === '신제품';
-        const rate = isNewProduct ? 0.75 : 0.69;
+        const rate = isNewProduct ? 0.70 : 0.69;
         r.cost=Math.round(newVal*rate);
       }
       /* 신제품 행에 SKU#를 입력하면 데이터 배열에서 신제품 섹션 바로 위
@@ -1659,7 +1659,7 @@ document.getElementById('tbody').addEventListener('click', ev=>{
 /* ═══════════════════════ 공급가 변경 뷰 ═══════════════════════ */
 const PC_STORAGE_KEY = 'coupang_margin_price_change_v1';
 const PC_API = '/api/price-change-state';
-const PC_MARGIN_RATE = 0.25; // 변경 매입가 = 변경 판매가 × (1 - 0.25) = × 0.75  (25% 마진)
+const PC_MARGIN_RATE = 0.30; // 변경 매입가 = 변경 판매가 × (1 - 0.30) = × 0.70  (30% 마진)
 const PC_AUTOSAVE_MS = 60 * 1000;
 let pcRows = [];
 let pcDirty = false;
@@ -1805,7 +1805,7 @@ function pcRender(){
         <input class="pc-inp" data-k="newPrice" value="${r.newPrice==null?'':pcFmtInt(r.newPrice)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};" placeholder="0">
       </td>
       <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:right;background:#fbf8f4;">
-        <input class="pc-inp" data-k="newSupply" value="${r.newSupply==null?'':pcFmtInt(r.newSupply)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};color:${r.newSupplyManual?'#b04a3a':'inherit'};" placeholder="0" title="${r.newSupplyManual?'수기 입력됨':'변경 판매가 × 0.75 자동 (25% 마진)'}">
+        <input class="pc-inp" data-k="newSupply" value="${r.newSupply==null?'':pcFmtInt(r.newSupply)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};color:${r.newSupplyManual?'#b04a3a':'inherit'};" placeholder="0" title="${r.newSupplyManual?'수기 입력됨':'변경 판매가 × 0.70 자동 (30% 마진)'}">
       </td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:center;">
         <input type="checkbox" class="pc-done" ${r.done?'checked':''} style="width:16px;height:16px;cursor:pointer;">
@@ -1931,7 +1931,7 @@ document.getElementById('pcTbody').addEventListener('input', ev=>{
     if(supplyInp){
       supplyInp.value = r.newSupply == null ? '' : pcFmtInt(r.newSupply);
       supplyInp.style.color = 'inherit';
-      supplyInp.title = '변경 판매가 × 0.75 자동 (25% 마진)';
+      supplyInp.title = '변경 판매가 × 0.70 자동 (30% 마진)';
     }
   } else if(k === 'newSupply'){
     r.newSupply = pcParseNum(inp.value);
