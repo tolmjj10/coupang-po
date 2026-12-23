@@ -2167,7 +2167,8 @@ document.getElementById('btnDownload').addEventListener('click', () => {
   const catFilterActive = CAT_FILTER && CAT_FILTER.size > 0;
   const aoa = [['사이트', '카테고리', 'SKU ID', 'VIID', 'PID', '상품명', '할인가']];
   const diffRows = [];
-  const DIFF_IGNORE_WON = 100;   // 상시가와 100원 이하 차이는 같은 값으로 보고 제외
+  const DIFF_IGNORE_WON = 100;          // 상시가와 100원 이하 차이는 같은 값으로 보고 제외
+  const DIFF_EXCLUDE_SITES = new Set(['소모품']);   // 항상 소모품이라 비교 대상 아님
   entries.forEach(e => {
     const viid = e.vendorItemId || '';
     const pid = e.productId || '';
@@ -2189,10 +2190,11 @@ document.getElementById('btnDownload').addEventListener('click', () => {
       site, cat, sku, viid, pid, name,
       (latestPrice != null && isFinite(latestPrice)) ? { t: 'n', v: latestPrice, z: '#,##0' } : ''
     ]);
-    // 2번째 시트용: 마진테이블 상시가 ≠ 현재가(최신 할인가)
+    // 2번째 시트용: 현재가(최신 할인가)가 마진테이블 상시가보다 낮은 상품만 (− 차이)
     const mi = marginInfoOf(CURRENT_STATE, e);
     if (mi && mi.price != null && mi.price > 0 && latestPrice != null && isFinite(latestPrice)
-        && Math.abs(Math.round(latestPrice) - Math.round(mi.price)) > DIFF_IGNORE_WON) {
+        && !DIFF_EXCLUDE_SITES.has(site)
+        && Math.round(latestPrice) - Math.round(mi.price) < -DIFF_IGNORE_WON) {
       diffRows.push({ site, cat, sku, viid, pid, name, status: mi.status || '',
                       regular: Math.round(mi.price), cur: Math.round(latestPrice) });
     }
@@ -2210,14 +2212,14 @@ document.getElementById('btnDownload').addEventListener('click', () => {
   const merges = [];
   const plan = { sheet: 2, title: [], header: [], note: [] };   // 1-based 행 번호
   const mergeRow = () => merges.push({ s: { r: aoa2.length - 1, c: 0 }, e: { r: aoa2.length - 1, c: NCOL - 1 } });
-  aoa2.push([`상시가(마진테이블 소비자가)와 현재가(쿠팡 최신 할인가)가 다른 상품 · 총 ${diffRows.length}건 · 차이 = 현재가 − 상시가 · ${DIFF_IGNORE_WON}원 이하 차이는 제외`]);
+  aoa2.push([`현재가(쿠팡 최신 할인가)가 상시가(마진테이블 소비자가)보다 낮은 상품 · 총 ${diffRows.length}건 · 차이 = 현재가 − 상시가 · ${DIFF_IGNORE_WON}원 이하 차이·사이트 ${[...DIFF_EXCLUDE_SITES].join('/')} 제외`]);
   mergeRow(); plan.note.push(aoa2.length);
   const groups = new Map();
   diffRows.forEach(r => { if (!groups.has(r.cat)) groups.set(r.cat, []); groups.get(r.cat).push(r); });
   const catRank = new Map(CAT_ALL.map((c, i) => [c.key, i]));
   const rankOf = k => catRank.has(k) ? catRank.get(k) : 9999;
   const catKeys = [...groups.keys()].sort((a, b) => (rankOf(a) - rankOf(b)) || a.localeCompare(b, 'ko'));
-  if (!catKeys.length) aoa2.push([], ['상시가와 현재가가 다른 상품이 없습니다.']);
+  if (!catKeys.length) aoa2.push([], ['상시가보다 낮게 팔리는 상품이 없습니다.']);
   for (const k of catKeys) {
     const list = groups.get(k);
     aoa2.push([]);
