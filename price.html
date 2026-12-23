@@ -529,6 +529,17 @@
     background: transparent;
   }
   .c-site .site-empty:hover { background: #f6f1ec; color: var(--muted); }
+  .c-cat {
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 6px;
+  }
+  th.c-cat-th { text-align: center; }
+  .site-popup.cat-popup { height: auto; max-height: 460px; resize: none; }
 
   /* 사이트 편집 팝업 */
   .site-edit-popup {
@@ -605,6 +616,7 @@
     --name-w: 320px;
     --col-idx-w: 44px;
     --col-site-w: 110px;
+    --col-cat-w: 92px;
     --col-sku-w: 108px;
     --col-viid-w: 108px;
     --col-pid-w: 108px;
@@ -621,6 +633,9 @@
   th.c-site-th, td.c-site {
     width: var(--col-site-w); min-width: var(--col-site-w); max-width: var(--col-site-w);
     overflow: hidden;
+  }
+  th.c-cat-th, td.c-cat {
+    width: var(--col-cat-w); min-width: var(--col-cat-w); max-width: var(--col-cat-w);
   }
   th.sku-th, td.id.sku {
     width: var(--col-sku-w); min-width: var(--col-sku-w); max-width: var(--col-sku-w);
@@ -794,6 +809,22 @@
           <button class="site-mini" id="siteNone">해제</button>
         </div>
         <div class="site-list" id="siteList"></div>
+      </div>
+    </div>
+    <div class="site-filter" id="catFilter">
+      <span class="label">카테고리</span>
+      <span class="site-text" id="catText">전체</span>
+      <span class="cal-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </span>
+      <div class="site-popup cat-popup" id="catPopup">
+        <div class="site-popup-head">
+          <button class="site-mini" id="catAll">전체 선택</button>
+          <button class="site-mini" id="catNone">해제</button>
+        </div>
+        <div class="site-list" id="catList"></div>
       </div>
     </div>
     <button class="btn ghost" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled>
@@ -1014,6 +1045,7 @@ function render(state) {
   const siteMap = (state && state.siteMap) || {};   // SKU_ID → site name
   const siteFilter = SITE_FILTER;                    // Set of selected sites (빈 Set = 전체)
   const filterActive = siteFilter && siteFilter.size > 0;
+  const catFilterActive = CAT_FILTER && CAT_FILTER.size > 0;
 
   const rows = [];
   let visibleIdx = 0;
@@ -1028,6 +1060,9 @@ function render(state) {
     if (filterActive) {
       if (!site || !siteFilter.has(site)) return;
     }
+    // 카테고리 필터 적용 ('' = 미지정)
+    const cat = catOf(state, entry);
+    if (catFilterActive && !CAT_FILTER.has(cat)) return;
 
     const name = escapeHtml(entry.name);
     const url = entry.url || '#';
@@ -1068,6 +1103,7 @@ function render(state) {
       `<tr>` +
       `<td class="idx">${visibleIdx}</td>` +
       `<td class="c-site${site?' has':''}">${siteCellInner}</td>` +
+      `<td class="c-cat" title="${escapeHtml(cat)}">${cat ? escapeHtml(cat) : '-'}</td>` +
       `<td class="id sku${(sku && MEMOS[sku]) ? ' has-memo' : ''}" data-sku="${escapeHtml(sku)}" title="${(sku && MEMOS[sku]) ? '📝 ' + escapeHtml(MEMOS[sku]) : '우클릭: 메모 추가'}">${escapeHtml(sku)}</td>` +
       `<td class="id viid">${escapeHtml(viid)}</td>` +
       `<td class="id pid">${escapeHtml(pid)}</td>` +
@@ -1080,7 +1116,7 @@ function render(state) {
   document.getElementById('tblwrap').innerHTML =
     `<table id="t">` +
     `<thead><tr>` +
-    `<th rowspan="2" class="idx-th">#</th><th rowspan="2" class="c-site-th">사이트</th><th rowspan="2" class="sku-th">SKU ID</th><th rowspan="2" class="viid-th">VendorItem ID</th><th rowspan="2" class="pid-th">Product ID</th><th rowspan="2" class="name-th">상품명<span class="name-resizer" id="nameResizer" title="드래그하여 상품명 컬럼 너비 조정"></span></th>` +
+    `<th rowspan="2" class="idx-th">#</th><th rowspan="2" class="c-site-th">사이트</th><th rowspan="2" class="c-cat-th">카테고리</th><th rowspan="2" class="sku-th">SKU ID</th><th rowspan="2" class="viid-th">VendorItem ID</th><th rowspan="2" class="pid-th">Product ID</th><th rowspan="2" class="name-th">상품명<span class="name-resizer" id="nameResizer" title="드래그하여 상품명 컬럼 너비 조정"></span></th>` +
     topHeader.join('') +
     `</tr><tr>` + subHeader.join('') + `</tr></thead>` +
     `<tbody>` + rows.join('') + `</tbody></table>`;
@@ -1143,24 +1179,31 @@ async function fetchSkuMapFromMargin() {
      상품명(공백 제거·소문자) 기준 폴백을 함께 반환. */
   try {
     const r = await fetch('/api/margin-state?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) return { viidMap: {}, nameMap: {} };
+    if (!r.ok) return { viidMap: {}, nameMap: {}, catBySku: {}, catByViid: {} };
     const data = await r.json();
     const rows = Array.isArray(data) ? data : (data.rows || []);
     const viidMap = {};
     const nameMap = {};
+    const catBySku = {};   // SKU → 카테고리 (마진테이블 cat)
+    const catByViid = {};  // VIID → 카테고리
     const normName = s => String(s||'').replace(/\s+/g,'').toLowerCase();
     for (const row of rows) {
       const viid = String(row.viid || '').trim();
       const sku = String(row.sku || '').trim();
       const name = normName(row.name);
+      const cat = String(row.cat || '').trim();
+      if (cat) {
+        if (sku && !catBySku[sku]) catBySku[sku] = cat;
+        if (viid && !catByViid[viid]) catByViid[viid] = cat;
+      }
       if (!sku) continue;
       if (viid) viidMap[viid] = sku;
       if (name && !nameMap[name]) nameMap[name] = sku;
     }
-    return { viidMap, nameMap };
+    return { viidMap, nameMap, catBySku, catByViid };
   } catch (e) {
     console.warn('margin-state fetch 실패:', e);
-    return { viidMap: {}, nameMap: {} };
+    return { viidMap: {}, nameMap: {}, catBySku: {}, catByViid: {} };
   }
 }
 
@@ -1198,9 +1241,12 @@ async function load() {
     ]);
     priceRes.skuMap = Object.assign({}, priceRes.skuMap || {}, marginMaps.viidMap || {});
     priceRes.skuNameMap = marginMaps.nameMap || {};
+    priceRes.catBySku = marginMaps.catBySku || {};
+    priceRes.catByViid = marginMaps.catByViid || {};
     priceRes.siteMap = siteMap;
     MEMOS = memos || {};
     buildSiteFilter(siteMap, priceRes);
+    buildCatFilter(priceRes);
     render(priceRes);
     st.textContent = '갱신: ' + new Date().toLocaleTimeString('ko-KR');
   } catch (e) {
@@ -1436,6 +1482,98 @@ document.getElementById('siteNone').addEventListener('click', () => {
   SITE_FILTER.clear();
   document.querySelectorAll('#siteList input[type="checkbox"]').forEach(cb => { cb.checked = false; });
   updateSiteText();
+  if (CURRENT_STATE) render(CURRENT_STATE);
+});
+
+// ===== 카테고리 필터 (마진테이블 카테고리 기준) =====
+let CAT_FILTER = new Set();      // 선택된 카테고리 ('' = 미지정, empty Set = 전체)
+let CAT_ALL = [];                // [{key, label, count}]
+const CAT_NONE_LABEL = '미지정';
+
+// 상품 → 카테고리. VIID 우선, 없으면 SKU(VIID→SKU, 상품명→SKU 폴백) 기준.
+function catOf(state, entry) {
+  const catByViid = (state && state.catByViid) || {};
+  const catBySku = (state && state.catBySku) || {};
+  const viid = String(entry.vendorItemId || '');
+  if (viid && catByViid[viid]) return catByViid[viid];
+  const skuMap = (state && state.skuMap) || {};
+  const skuNameMap = (state && state.skuNameMap) || {};
+  const nm = String(entry.name || '').replace(/\s+/g, '').toLowerCase();
+  const sku = skuMap[viid] || skuNameMap[nm] || '';
+  return (sku && catBySku[sku]) || '';
+}
+
+function updateCatText() {
+  const el = document.getElementById('catText');
+  if (CAT_FILTER.size === 0) { el.textContent = '전체'; el.classList.add('muted'); return; }
+  el.classList.remove('muted');
+  const names = [...CAT_FILTER].map(k => k || CAT_NONE_LABEL);
+  if (names.length === 1) { el.textContent = names[0]; return; }
+  el.textContent = `${names[0]} 외 ${names.length - 1}`;
+}
+
+function buildCatFilter(priceRes) {
+  const history = priceRes.history || {};
+  const counts = {};
+  for (const key in history) {
+    const c = catOf(priceRes, history[key]);
+    counts[c] = (counts[c] || 0) + 1;
+  }
+  CAT_ALL = Object.keys(counts)
+    .filter(k => k)
+    .sort((a, b) => (counts[b] - counts[a]) || a.localeCompare(b, 'ko'))
+    .map(k => ({ key: k, label: k, count: counts[k] }));
+  if (counts['']) CAT_ALL.push({ key: '', label: CAT_NONE_LABEL, count: counts[''] });
+
+  for (const k of Array.from(CAT_FILTER)) {
+    if (!counts[k]) CAT_FILTER.delete(k);
+  }
+
+  const list = document.getElementById('catList');
+  list.innerHTML = CAT_ALL.map(c => `
+    <label class="site-item">
+      <input type="checkbox" data-cat="${escapeHtml(c.key)}" ${CAT_FILTER.has(c.key) ? 'checked' : ''}>
+      <span${c.key ? '' : ' style="color:var(--muted)"'}>${escapeHtml(c.label)}</span>
+      <span class="site-count">${c.count}</span>
+    </label>`).join('');
+
+  list.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const k = cb.dataset.cat;
+      if (cb.checked) CAT_FILTER.add(k);
+      else CAT_FILTER.delete(k);
+      updateCatText();
+      if (CURRENT_STATE) render(CURRENT_STATE);
+    });
+  });
+  updateCatText();
+}
+
+const catFilterEl = document.getElementById('catFilter');
+const catPopupEl = document.getElementById('catPopup');
+catPopupEl.addEventListener('click', (e) => e.stopPropagation());
+catPopupEl.addEventListener('mousedown', (e) => e.stopPropagation());
+catFilterEl.addEventListener('click', (e) => {
+  if (catPopupEl.contains(e.target)) return;
+  const open = catPopupEl.classList.toggle('open');
+  catFilterEl.classList.toggle('open', open);
+});
+document.addEventListener('click', (e) => {
+  if (!catFilterEl.contains(e.target) && catPopupEl.classList.contains('open')) {
+    catPopupEl.classList.remove('open');
+    catFilterEl.classList.remove('open');
+  }
+});
+document.getElementById('catAll').addEventListener('click', () => {
+  CAT_FILTER = new Set(CAT_ALL.map(c => c.key));
+  document.querySelectorAll('#catList input[type="checkbox"]').forEach(cb => { cb.checked = true; });
+  updateCatText();
+  if (CURRENT_STATE) render(CURRENT_STATE);
+});
+document.getElementById('catNone').addEventListener('click', () => {
+  CAT_FILTER.clear();
+  document.querySelectorAll('#catList input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+  updateCatText();
   if (CURRENT_STATE) render(CURRENT_STATE);
 });
 
@@ -1856,13 +1994,16 @@ document.getElementById('btnDownload').addEventListener('click', () => {
     return (a.name || '').localeCompare(b.name || '');
   });
 
-  const aoa = [['사이트', 'SKU ID', 'PID', 'VIID', '상품명', '할인가']];
+  const catFilterActive = CAT_FILTER && CAT_FILTER.size > 0;
+  const aoa = [['사이트', '카테고리', 'SKU ID', 'PID', 'VIID', '상품명', '할인가']];
   entries.forEach(e => {
     const viid = e.vendorItemId || '';
     const pid = e.productId || '';
     const sku = skuMap[viid] || skuNameMap[normName(e.name)] || '';
     const site = (sku && siteMap[sku]) || '';
     if (filterActive && (!site || !SITE_FILTER.has(site))) return;
+    const cat = catOf(CURRENT_STATE, e);
+    if (catFilterActive && !CAT_FILTER.has(cat)) return;
     const name = e.name || '';
     const runs = e.runs || {};
     let latestPrice = null;
@@ -1873,13 +2014,13 @@ document.getElementById('btnDownload').addEventListener('click', () => {
       if (cmp > latestKey) { latestKey = cmp; latestPrice = r.price; }
     }
     aoa.push([
-      site, sku, pid, viid, name,
+      site, cat, sku, pid, viid, name,
       (latestPrice != null && isFinite(latestPrice)) ? { t: 'n', v: latestPrice, z: '#,##0' } : ''
     ]);
   });
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{wch:14}, {wch:12}, {wch:14}, {wch:14}, {wch:44}, {wch:12}];
+  ws['!cols'] = [{wch:14}, {wch:12}, {wch:12}, {wch:14}, {wch:14}, {wch:44}, {wch:12}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '판매가');
   const d = new Date();
@@ -1941,7 +2082,8 @@ function isEditing() {
   const memoOpen = document.getElementById('memoPopover')?.classList.contains('open');
   const siteOpen = document.getElementById('siteEditPopup')?.classList.contains('open');
   const calOpen = document.getElementById('calPopup')?.classList.contains('open');
-  return memoOpen || siteOpen || calOpen;
+  const catOpen = document.getElementById('catPopup')?.classList.contains('open');
+  return memoOpen || siteOpen || calOpen || catOpen;
 }
 async function autoSync() {
   if (document.hidden || isEditing()) return;
