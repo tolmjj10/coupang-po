@@ -2016,8 +2016,9 @@ document.getElementById('btnDownload').addEventListener('click', () => {
   });
 
   const catFilterActive = CAT_FILTER && CAT_FILTER.size > 0;
-  const aoa = [['사이트', '카테고리', 'SKU ID', 'PID', 'VIID', '상품명', '할인가']];
+  const aoa = [['사이트', '카테고리', 'SKU ID', 'VIID', 'PID', '상품명', '할인가']];
   const diffRows = [];
+  const DIFF_IGNORE_WON = 100;   // 상시가와 100원 이하 차이는 같은 값으로 보고 제외
   entries.forEach(e => {
     const viid = e.vendorItemId || '';
     const pid = e.productId || '';
@@ -2036,14 +2037,14 @@ document.getElementById('btnDownload').addEventListener('click', () => {
       if (cmp > latestKey) { latestKey = cmp; latestPrice = r.price; }
     }
     aoa.push([
-      site, cat, sku, pid, viid, name,
+      site, cat, sku, viid, pid, name,
       (latestPrice != null && isFinite(latestPrice)) ? { t: 'n', v: latestPrice, z: '#,##0' } : ''
     ]);
     // 2번째 시트용: 마진테이블 상시가 ≠ 현재가(최신 할인가)
     const mi = marginInfoOf(CURRENT_STATE, e);
     if (mi && mi.price != null && mi.price > 0 && latestPrice != null && isFinite(latestPrice)
-        && Math.round(mi.price) !== Math.round(latestPrice)) {
-      diffRows.push({ site, cat, sku, viid, name, status: mi.status || '',
+        && Math.abs(Math.round(latestPrice) - Math.round(mi.price)) > DIFF_IGNORE_WON) {
+      diffRows.push({ site, cat, sku, viid, pid, name, status: mi.status || '',
                       regular: Math.round(mi.price), cur: Math.round(latestPrice) });
     }
   });
@@ -2054,13 +2055,13 @@ document.getElementById('btnDownload').addEventListener('click', () => {
   XLSX.utils.book_append_sheet(wb, ws, '판매가');
 
   // ── 2번째 시트: 카테고리별로 구역을 나눠 상시가 ≠ 현재가 상품 정리 ──
-  const DIFF_HEAD = ['사이트', 'SKU ID', 'VIID', '상품명', '상태', '상시가', '현재가', '차이', '차이율'];
+  const DIFF_HEAD = ['사이트', 'SKU ID', 'VIID', 'PID', '상품명', '상태', '상시가', '현재가', '차이', '차이율'];
   const NCOL = DIFF_HEAD.length;
   const aoa2 = [];
   const merges = [];
   const plan = { sheet: 2, title: [], header: [], note: [] };   // 1-based 행 번호
   const mergeRow = () => merges.push({ s: { r: aoa2.length - 1, c: 0 }, e: { r: aoa2.length - 1, c: NCOL - 1 } });
-  aoa2.push([`상시가(마진테이블 소비자가)와 현재가(쿠팡 최신 할인가)가 다른 상품 · 총 ${diffRows.length}건 · 차이 = 현재가 − 상시가`]);
+  aoa2.push([`상시가(마진테이블 소비자가)와 현재가(쿠팡 최신 할인가)가 다른 상품 · 총 ${diffRows.length}건 · 차이 = 현재가 − 상시가 · ${DIFF_IGNORE_WON}원 이하 차이는 제외`]);
   mergeRow(); plan.note.push(aoa2.length);
   const groups = new Map();
   diffRows.forEach(r => { if (!groups.has(r.cat)) groups.set(r.cat, []); groups.get(r.cat).push(r); });
@@ -2078,7 +2079,7 @@ document.getElementById('btnDownload').addEventListener('click', () => {
     for (const r of list) {
       const diff = r.cur - r.regular;
       aoa2.push([
-        r.site, r.sku, r.viid, r.name, r.status,
+        r.site, r.sku, r.viid, r.pid, r.name, r.status,
         { t: 'n', v: r.regular, z: '#,##0' },
         { t: 'n', v: r.cur, z: '#,##0' },
         { t: 'n', v: diff, z: '[Blue]+#,##0;[Red]-#,##0;0' },
@@ -2088,7 +2089,7 @@ document.getElementById('btnDownload').addEventListener('click', () => {
   }
   const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
   ws2['!merges'] = merges;
-  ws2['!cols'] = [{wch:14}, {wch:12}, {wch:14}, {wch:44}, {wch:8}, {wch:11}, {wch:11}, {wch:10}, {wch:9}];
+  ws2['!cols'] = [{wch:14}, {wch:12}, {wch:14}, {wch:13}, {wch:44}, {wch:8}, {wch:11}, {wch:11}, {wch:10}, {wch:9}];
   XLSX.utils.book_append_sheet(wb, ws2, '상시가 차이');
 
   const d = new Date();
