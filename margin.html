@@ -1434,6 +1434,34 @@ function currentFilteredRows(){
 
 function normLabel(s){ return String(s==null?'':s).replace(/\s+/g,'').replace(/\n/g,''); }
 
+/* 엑셀 저장 + 1행(헤더) 틀 고정.
+   SheetJS 무료판은 틀 고정을 쓰지 못해서, 만든 xlsx(zip) 안의 sheet1.xml sheetView 에 pane 을 직접 넣는다.
+   중간에 실패하면 틀 고정 없이 그대로 저장한다. */
+function writeXlsxFreezeHeader(wb, filename){
+  const data = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  let out = data;
+  try{
+    const CFB = XLSX.CFB;
+    const zip = CFB.read(new Uint8Array(data), {type:'array'});
+    const f = CFB.find(zip, '/xl/worksheets/sheet1.xml');
+    if(!f || !f.content) throw new Error('sheet1.xml 없음');
+    const xml = new TextDecoder('utf-8').decode(f.content);
+    const pane = '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+               + '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/>';
+    const next = xml.replace(/<sheetView\b([^>]*?)\/>/, (m, attrs) => `<sheetView${attrs}>${pane}</sheetView>`);
+    if(next === xml) throw new Error('sheetView 없음');
+    const bytes = new TextEncoder().encode(next);
+    f.content = bytes; f.size = bytes.length;
+    out = CFB.write(zip, {fileType:'zip', type:'array', compression:true});
+  }catch(e){ console.warn('[xlsx] 틀 고정 실패, 고정 없이 저장:', e.message); }
+  const blob = new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+
 document.getElementById('btnDownload').addEventListener('click',()=>{
   const list=currentFilteredRows();
   const exportCols=COLS.filter(c=>c.k!=='_act' && c.k!=='diff');
@@ -1470,7 +1498,7 @@ document.getElementById('btnDownload').addEventListener('click',()=>{
   XLSX.utils.book_append_sheet(wb,ws,'마진테이블');
   const d=new Date();
   const stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
-  XLSX.writeFile(wb,`마진테이블_${stamp}.xlsx`);
+  writeXlsxFreezeHeader(wb,`마진테이블_${stamp}.xlsx`);
   showToast('엑셀 다운로드 완료');
 });
 
@@ -2201,7 +2229,7 @@ document.getElementById('pcDownload').addEventListener('click', ()=>{
   XLSX.utils.book_append_sheet(wb, ws, '공급가 변경');
   const d = new Date();
   const stamp = d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
-  XLSX.writeFile(wb, `공급가변경_${stamp}.xlsx`);
+  writeXlsxFreezeHeader(wb, `공급가변경_${stamp}.xlsx`);
   showToast('엑셀 다운로드 완료');
 });
 
