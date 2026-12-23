@@ -1179,19 +1179,25 @@ async function fetchSkuMapFromMargin() {
      상품명(공백 제거·소문자) 기준 폴백을 함께 반환. */
   try {
     const r = await fetch('/api/margin-state?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) return { viidMap: {}, nameMap: {}, catBySku: {}, catByViid: {} };
+    if (!r.ok) return { viidMap: {}, nameMap: {}, catBySku: {}, catByViid: {}, infoBySku: {}, infoByViid: {} };
     const data = await r.json();
     const rows = Array.isArray(data) ? data : (data.rows || []);
     const viidMap = {};
     const nameMap = {};
     const catBySku = {};   // SKU → 카테고리 (마진테이블 cat)
     const catByViid = {};  // VIID → 카테고리
+    const infoBySku = {};  // SKU → { price: 상시가(소비자가), status }
+    const infoByViid = {}; // VIID → 동일
     const normName = s => String(s||'').replace(/\s+/g,'').toLowerCase();
     for (const row of rows) {
       const viid = String(row.viid || '').trim();
       const sku = String(row.sku || '').trim();
       const name = normName(row.name);
       const cat = String(row.cat || '').trim();
+      const pn = (row.price == null || row.price === '') ? NaN : Number(row.price);
+      const info = { price: Number.isFinite(pn) ? pn : null, status: String(row.status || '').trim() };
+      if (sku && !infoBySku[sku]) infoBySku[sku] = info;
+      if (viid && !infoByViid[viid]) infoByViid[viid] = info;
       if (cat) {
         if (sku && !catBySku[sku]) catBySku[sku] = cat;
         if (viid && !catByViid[viid]) catByViid[viid] = cat;
@@ -1200,10 +1206,10 @@ async function fetchSkuMapFromMargin() {
       if (viid) viidMap[viid] = sku;
       if (name && !nameMap[name]) nameMap[name] = sku;
     }
-    return { viidMap, nameMap, catBySku, catByViid };
+    return { viidMap, nameMap, catBySku, catByViid, infoBySku, infoByViid };
   } catch (e) {
     console.warn('margin-state fetch 실패:', e);
-    return { viidMap: {}, nameMap: {}, catBySku: {}, catByViid: {} };
+    return { viidMap: {}, nameMap: {}, catBySku: {}, catByViid: {}, infoBySku: {}, infoByViid: {} };
   }
 }
 
@@ -1243,6 +1249,8 @@ async function load() {
     priceRes.skuNameMap = marginMaps.nameMap || {};
     priceRes.catBySku = marginMaps.catBySku || {};
     priceRes.catByViid = marginMaps.catByViid || {};
+    priceRes.mInfoBySku = marginMaps.infoBySku || {};
+    priceRes.mInfoByViid = marginMaps.infoByViid || {};
     priceRes.siteMap = siteMap;
     MEMOS = memos || {};
     buildSiteFilter(siteMap, priceRes);
@@ -1501,6 +1509,19 @@ function catOf(state, entry) {
   const nm = String(entry.name || '').replace(/\s+/g, '').toLowerCase();
   const sku = skuMap[viid] || skuNameMap[nm] || '';
   return (sku && catBySku[sku]) || '';
+}
+
+// 상품 → 마진테이블 { price: 상시가, status }. catOf 와 같은 매칭 순서.
+function marginInfoOf(state, entry) {
+  const byViid = (state && state.mInfoByViid) || {};
+  const bySku = (state && state.mInfoBySku) || {};
+  const viid = String(entry.vendorItemId || '');
+  if (viid && byViid[viid]) return byViid[viid];
+  const skuMap = (state && state.skuMap) || {};
+  const skuNameMap = (state && state.skuNameMap) || {};
+  const nm = String(entry.name || '').replace(/\s+/g, '').toLowerCase();
+  const sku = skuMap[viid] || skuNameMap[nm] || '';
+  return (sku && bySku[sku]) || null;
 }
 
 function updateCatText() {
@@ -1996,6 +2017,7 @@ document.getElementById('btnDownload').addEventListener('click', () => {
 
   const catFilterActive = CAT_FILTER && CAT_FILTER.size > 0;
   const aoa = [['사이트', '카테고리', 'SKU ID', 'PID', 'VIID', '상품명', '할인가']];
+  const diffRows = [];
   entries.forEach(e => {
     const viid = e.vendorItemId || '';
     const pid = e.productId || '';
@@ -2017,17 +2039,125 @@ document.getElementById('btnDownload').addEventListener('click', () => {
       site, cat, sku, pid, viid, name,
       (latestPrice != null && isFinite(latestPrice)) ? { t: 'n', v: latestPrice, z: '#,##0' } : ''
     ]);
+    // 2번째 시트용: 마진테이블 상시가 ≠ 현재가(최신 할인가)
+    const mi = marginInfoOf(CURRENT_STATE, e);
+    if (mi && mi.price != null && mi.price > 0 && latestPrice != null && isFinite(latestPrice)
+        && Math.round(mi.price) !== Math.round(latestPrice)) {
+      diffRows.push({ site, cat, sku, viid, name, status: mi.status || '',
+                      regular: Math.round(mi.price), cur: Math.round(latestPrice) });
+    }
   });
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{wch:14}, {wch:12}, {wch:12}, {wch:14}, {wch:14}, {wch:44}, {wch:12}];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '판매가');
+
+  // ── 2번째 시트: 카테고리별로 구역을 나눠 상시가 ≠ 현재가 상품 정리 ──
+  const DIFF_HEAD = ['사이트', 'SKU ID', 'VIID', '상품명', '상태', '상시가', '현재가', '차이', '차이율'];
+  const NCOL = DIFF_HEAD.length;
+  const aoa2 = [];
+  const merges = [];
+  const plan = { sheet: 2, title: [], header: [], note: [] };   // 1-based 행 번호
+  const mergeRow = () => merges.push({ s: { r: aoa2.length - 1, c: 0 }, e: { r: aoa2.length - 1, c: NCOL - 1 } });
+  aoa2.push([`상시가(마진테이블 소비자가)와 현재가(쿠팡 최신 할인가)가 다른 상품 · 총 ${diffRows.length}건 · 차이 = 현재가 − 상시가`]);
+  mergeRow(); plan.note.push(aoa2.length);
+  const groups = new Map();
+  diffRows.forEach(r => { if (!groups.has(r.cat)) groups.set(r.cat, []); groups.get(r.cat).push(r); });
+  const catRank = new Map(CAT_ALL.map((c, i) => [c.key, i]));
+  const rankOf = k => catRank.has(k) ? catRank.get(k) : 9999;
+  const catKeys = [...groups.keys()].sort((a, b) => (rankOf(a) - rankOf(b)) || a.localeCompare(b, 'ko'));
+  if (!catKeys.length) aoa2.push([], ['상시가와 현재가가 다른 상품이 없습니다.']);
+  for (const k of catKeys) {
+    const list = groups.get(k);
+    aoa2.push([]);
+    aoa2.push([`${k || CAT_NONE_LABEL} · ${list.length}건`]);
+    mergeRow(); plan.title.push(aoa2.length);
+    aoa2.push(DIFF_HEAD.slice());
+    plan.header.push(aoa2.length);
+    for (const r of list) {
+      const diff = r.cur - r.regular;
+      aoa2.push([
+        r.site, r.sku, r.viid, r.name, r.status,
+        { t: 'n', v: r.regular, z: '#,##0' },
+        { t: 'n', v: r.cur, z: '#,##0' },
+        { t: 'n', v: diff, z: '[Blue]+#,##0;[Red]-#,##0;0' },
+        { t: 'n', v: diff / r.regular, z: '[Blue]+0.0%;[Red]-0.0%;0.0%' },
+      ]);
+    }
+  }
+  const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+  ws2['!merges'] = merges;
+  ws2['!cols'] = [{wch:14}, {wch:12}, {wch:14}, {wch:44}, {wch:8}, {wch:11}, {wch:11}, {wch:10}, {wch:9}];
+  XLSX.utils.book_append_sheet(wb, ws2, '상시가 차이');
+
   const d = new Date();
   const stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0')
               + '_' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0');
-  XLSX.writeFile(wb, `판매가_${stamp}.xlsx`);
+  writeXlsxStyled(wb, `판매가_${stamp}.xlsx`, plan);
 });
+
+/* SheetJS CE 는 글꼴·배경색을 못 쓰므로, 저장 직전 styles.xml / sheetN.xml 을 고쳐
+   plan.title(카테고리 제목) · plan.header(머리글) · plan.note(안내) 행에 서식을 입힌다.
+   실패하면 서식 없이 그대로 저장. */
+function writeXlsxStyled(wb, filename, plan) {
+  const data = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  let out = data;
+  try {
+    const CFB = XLSX.CFB;
+    const zip = CFB.read(new Uint8Array(data), { type: 'array' });
+    const st = CFB.find(zip, '/xl/styles.xml');
+    const sh = CFB.find(zip, `/xl/worksheets/sheet${plan.sheet}.xml`);
+    if (!st || !st.content || !sh || !sh.content) throw new Error('styles/sheet xml 없음');
+    const dec = new TextDecoder('utf-8'), enc = new TextEncoder();
+    let sx = dec.decode(st.content);
+    const fm = sx.match(/<fonts count="(\d+)">([\s\S]*?)<\/fonts>/);
+    const fl = sx.match(/<fills count="(\d+)">([\s\S]*?)<\/fills>/);
+    const xm = sx.match(/<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/);
+    if (!fm || !fl || !xm) throw new Error('styles.xml 구조 다름');
+    const f0 = +fm[1], fill0 = +fl[1], x0 = +xm[1];
+    const fonts =
+      '<font><b/><sz val="12"/><color theme="1"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>' +
+      '<font><b/><sz val="13"/><color rgb="FF1A3A4A"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font>';
+    const fills =
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFDCE8EE"/><bgColor indexed="64"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFF2EEE7"/><bgColor indexed="64"/></patternFill></fill>';
+    const xfs =
+      `<xf numFmtId="0" fontId="${f0 + 1}" fillId="${fill0}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>` +
+      `<xf numFmtId="0" fontId="${f0}" fillId="${fill0 + 1}" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>` +
+      `<xf numFmtId="0" fontId="${f0}" fillId="0" borderId="0" xfId="0" applyFont="1"/>`;
+    sx = sx.replace(fm[0], `<fonts count="${f0 + 2}">${fm[2]}${fonts}</fonts>`)
+           .replace(fl[0], `<fills count="${fill0 + 2}">${fl[2]}${fills}</fills>`)
+           .replace(xm[0], `<cellXfs count="${x0 + 3}">${xm[2]}${xfs}</cellXfs>`);
+    const rowStyle = {};
+    (plan.title || []).forEach(r => { rowStyle[r] = x0; });
+    (plan.header || []).forEach(r => { rowStyle[r] = x0 + 1; });
+    (plan.note || []).forEach(r => { rowStyle[r] = x0 + 2; });
+    let x = dec.decode(sh.content);
+    x = x.replace(/<c r="([A-Z]+)(\d+)"([^>]*?)(\/?)>/g, (m, col, row, attrs, close) => {
+      const sid = rowStyle[row];
+      if (sid == null) return m;
+      return `<c r="${col}${row}"${attrs.replace(/\s+s="\d+"/, '')} s="${sid}"${close}>`;
+    });
+    // 카테고리 제목 행은 조금 높게
+    x = x.replace(/<row r="(\d+)"([^>]*)>/g, (m, row, attrs) =>
+      (rowStyle[row] === x0 && !/\bht=/.test(attrs)) ? `<row r="${row}"${attrs} ht="22" customHeight="1">` : m);
+    const sb = enc.encode(sx), xb = enc.encode(x);
+    st.content = sb; st.size = sb.length;
+    sh.content = xb; sh.size = xb.length;
+    out = CFB.write(zip, { fileType: 'zip', type: 'array', compression: true });
+  } catch (e) {
+    console.warn('[xlsx] 서식 적용 실패, 기본 서식으로 저장:', e.message);
+  }
+  const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 // ===== 상품명 컬럼 리사이즈 =====
 const NAME_W_KEY = 'price_name_col_width';
