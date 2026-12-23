@@ -181,12 +181,23 @@ function parseDate(cell) {
 }
 
 const WEEKDAYS = ['일','월','화','수','목','금','토'];
+// 연도 추정: 작년·올해·내년 중 오늘과 가장 가까운 날 (12월에 1월 = 내년, 1월에 12월 = 작년)
+function yearFor(m, d) {
+  const now = new Date(); const y = now.getFullYear();
+  let best = y, gap = Infinity;
+  for (const c of [y-1, y, y+1]) {
+    const g = Math.abs(new Date(c, m-1, d) - now);
+    if (g < gap) { gap = g; best = c; }
+  }
+  return best;
+}
+// "MM-DD" → 연도 포함 정렬값 (12월 다음에 1월)
+function dateSortValue(key) {
+  const [m, d] = String(key).split('-').map(Number);
+  return yearFor(m, d) * 10000 + m * 100 + d;
+}
 function labelFor(date) {
-  const now = new Date();
-  // 연도는 추정: 월이 현재월보다 작으면 내년, 아니면 올해
-  let year = now.getFullYear();
-  if (date.m < now.getMonth()+1 - 2) year += 1;
-  const dt = new Date(year, date.m-1, date.d);
+  const dt = new Date(yearFor(date.m, date.d), date.m-1, date.d);
   return `${date.m}/${String(date.d).padStart(2,'0')} (${WEEKDAYS[dt.getDay()]})`;
 }
 
@@ -270,8 +281,8 @@ function parseWorkbook(wb) {
     }
   });
 
-  // 정렬: 날짜 오름차순
-  const dateKeys = [...byDate.keys()].sort();
+  // 정렬: 날짜 오름차순 (연도 포함)
+  const dateKeys = [...byDate.keys()].sort((a, b) => dateSortValue(a) - dateSortValue(b));
   return {
     sheetName,
     dates: dateKeys.map(k => ({
@@ -313,8 +324,9 @@ async function render(parsed) {
     return '';
   };
 
-  // 1차 필터: 오아/보아르만, 각 항목에 sku 매핑
-  const enriched = parsed.dates.map(d => ({
+  // 1차 필터: 오아/보아르만, 각 항목에 sku 매핑 (서버에 저장된 옛 순서도 연도 포함 날짜순으로)
+  const sortedDates = [...parsed.dates].sort((a, b) => dateSortValue(a.key) - dateSortValue(b.key));
+  const enriched = sortedDates.map(d => ({
     ...d,
     items: d.items
       .filter(it => isAllowedBrand(it.name))

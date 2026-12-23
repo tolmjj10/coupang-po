@@ -59,11 +59,26 @@ def parse_date(cell):
     return {"m": m, "d": d, "key": f"{m:02d}-{d:02d}"}
 
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
-def label_for(date):
+def year_for(m, d):
+    """작년·올해·내년 중 오늘과 가장 가까운 해 (12월에 1월 = 내년, 1월에 12월 = 작년)"""
     today = dt.date.today()
-    year = today.year
-    if date["m"] < today.month - 2:
-        year += 1
+    best, gap = today.year, None
+    for y in (today.year - 1, today.year, today.year + 1):
+        try:
+            g = abs((dt.date(y, m, d) - today).days)
+        except ValueError:
+            continue
+        if gap is None or g < gap:
+            best, gap = y, g
+    return best
+
+def date_sort_value(key):
+    """"MM-DD" → 연도 포함 정렬값"""
+    m, d = (int(x) for x in key.split("-"))
+    return year_for(m, d) * 10000 + m * 100 + d
+
+def label_for(date):
+    year = year_for(date["m"], date["d"])
     try:
         wd = dt.date(year, date["m"], date["d"]).weekday()
     except ValueError:
@@ -134,7 +149,7 @@ def parse_workbook(xlsx_path):
             bucket[name] = prev
 
     dates = []
-    for k in sorted(by_date.keys()):
+    for k in sorted(by_date.keys(), key=date_sort_value):
         items = [{"name": n, "qty": v["qty"], "foc": v["foc"]}
                  for n, v in by_date[k].items()]
         items.sort(key=lambda x: -x["qty"])
