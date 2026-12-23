@@ -539,6 +539,18 @@
     padding: 0 6px;
   }
   th.c-cat-th { text-align: center; }
+  .site-asof {
+    display: inline-block;
+    margin-left: 5px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #fbefd5;
+    color: #8a5a00;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0;
+    vertical-align: 1px;
+  }
   .site-popup.cat-popup { height: auto; max-height: 460px; resize: none; }
 
   /* 사이트 편집 팝업 */
@@ -990,6 +1002,16 @@ function render(state) {
   const rangeFrom = RANGE_FROM;
   const rangeTo = RANGE_TO;
 
+  // 사이트: 하루만 고르면 그날 설정된 사이트, 기간(또는 최신일)이면 최신 사이트
+  const siteAsOfKey = siteAsOf();
+  const siteMap = effectiveSiteMap((state && state.siteMap) || {}, siteAsOfKey);   // SKU_ID → site name
+  state.siteMapView = siteMap;
+  if (SITE_FILTER_KEY !== siteAsOfKey) {
+    buildSiteFilter(siteMap, state);
+    SITE_FILTER_KEY = siteAsOfKey;
+  }
+  const siteEditLabel = siteAsOfKey === SITE_LATEST ? '오늘부터 적용' : `${siteAsOfKey.slice(5)} 하루만 변경`;
+
   // 필터링: 선택된 기간 내 데이터 존재 날짜만 (3일 초과면 가로 스크롤)
   const datesAsc = allDatesAsc.filter(d => d >= rangeFrom && d <= rangeTo);
 
@@ -1042,7 +1064,6 @@ function render(state) {
     return (a.entry.name || '').localeCompare(b.entry.name || '');
   });
 
-  const siteMap = (state && state.siteMap) || {};   // SKU_ID → site name
   const siteFilter = SITE_FILTER;                    // Set of selected sites (빈 Set = 전체)
   const filterActive = siteFilter && siteFilter.size > 0;
   const catFilterActive = CAT_FILTER && CAT_FILTER.size > 0;
@@ -1094,7 +1115,7 @@ function render(state) {
     visibleIdx += 1;
     const sc = siteColor(site);
     const editableAttr = sku
-      ? ` data-sku="${escapeHtml(sku)}" data-cur-site="${escapeHtml(site)}" title="클릭하여 사이트 변경"`
+      ? ` data-sku="${escapeHtml(sku)}" data-cur-site="${escapeHtml(site)}" title="클릭하여 사이트 변경 (${siteEditLabel})"`
       : ' title="SKU 없음 — 사이트 지정 불가"';
     const siteCellInner = site
       ? `<span class="site-chip"${editableAttr} style="background:${sc.bg};color:${sc.fg}">${escapeHtml(site)}</span>`
@@ -1116,7 +1137,7 @@ function render(state) {
   document.getElementById('tblwrap').innerHTML =
     `<table id="t">` +
     `<thead><tr>` +
-    `<th rowspan="2" class="idx-th">#</th><th rowspan="2" class="c-site-th">사이트</th><th rowspan="2" class="c-cat-th">카테고리</th><th rowspan="2" class="sku-th">SKU ID</th><th rowspan="2" class="viid-th">VendorItem ID</th><th rowspan="2" class="pid-th">Product ID</th><th rowspan="2" class="name-th">상품명<span class="name-resizer" id="nameResizer" title="드래그하여 상품명 컬럼 너비 조정"></span></th>` +
+    `<th rowspan="2" class="idx-th">#</th><th rowspan="2" class="c-site-th"${siteAsOfKey === SITE_LATEST ? '' : ` title="${siteAsOfKey} 에 설정돼 있던 사이트"`}>사이트${siteAsOfKey === SITE_LATEST ? '' : `<span class="site-asof">${siteAsOfKey.slice(5)} 기준</span>`}</th><th rowspan="2" class="c-cat-th">카테고리</th><th rowspan="2" class="sku-th">SKU ID</th><th rowspan="2" class="viid-th">VendorItem ID</th><th rowspan="2" class="pid-th">Product ID</th><th rowspan="2" class="name-th">상품명<span class="name-resizer" id="nameResizer" title="드래그하여 상품명 컬럼 너비 조정"></span></th>` +
     topHeader.join('') +
     `</tr><tr>` + subHeader.join('') + `</tr></thead>` +
     `<tbody>` + rows.join('') + `</tbody></table>`;
@@ -1224,6 +1245,17 @@ async function fetchSiteMap() {
   }
 }
 
+async function fetchSiteHistory() {
+  try {
+    const r = await fetch('/api/site-history?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return {};
+    return await r.json();
+  } catch (e) {
+    console.warn('site-history fetch 실패:', e);
+    return {};
+  }
+}
+
 async function fetchMemos() {
   try {
     const r = await fetch('/api/price-memos?t=' + Date.now(), { cache: 'no-store' });
@@ -1239,11 +1271,12 @@ async function load() {
   const st = document.getElementById('status');
   st.textContent = '로딩 중...';
   try {
-    const [priceRes, marginMaps, siteMap, memos] = await Promise.all([
+    const [priceRes, marginMaps, siteMap, memos, siteHistory] = await Promise.all([
       fetch(API + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()),
       fetchSkuMapFromMargin(),
       fetchSiteMap(),
       fetchMemos(),
+      fetchSiteHistory(),
     ]);
     priceRes.skuMap = Object.assign({}, priceRes.skuMap || {}, marginMaps.viidMap || {});
     priceRes.skuNameMap = marginMaps.nameMap || {};
@@ -1253,7 +1286,8 @@ async function load() {
     priceRes.mInfoByViid = marginMaps.infoByViid || {};
     priceRes.siteMap = siteMap;
     MEMOS = memos || {};
-    buildSiteFilter(siteMap, priceRes);
+    SITE_HISTORY = siteHistory || {};
+    SITE_FILTER_KEY = '';            // render 에서 기준일에 맞춰 다시 생성
     buildCatFilter(priceRes);
     render(priceRes);
     st.textContent = '갱신: ' + new Date().toLocaleTimeString('ko-KR');
@@ -1407,6 +1441,65 @@ document.getElementById('btnSave').addEventListener('click', async () => {
 let SITE_FILTER = new Set();     // 선택된 사이트 (empty = 전체)
 let SITE_ALL = [];               // [{name, count}]
 
+// ===== 날짜별 사이트 =====
+// SITE_HISTORY = { sku: { 'YYYY-MM-DD': site } } — 그날부터 다음 변경 전까지 적용, '' = 지정 없음,
+// '0000-00-00' = 첫 변경 전 값. 최신 사이트는 site-map 이 기준.
+const SITE_LATEST = 'LATEST';
+let SITE_HISTORY = {};
+let SITE_FILTER_KEY = '';        // 사이트 필터를 만든 기준일 (바뀌면 다시 만듦)
+
+// 날짜 하루만 골랐고 그날이 최신 수집일이 아니면 그날 기준, 그 외(기간·최신일)는 최신 기준.
+function siteAsOf() {
+  const maxDate = DATA_DATES[DATA_DATES.length - 1] || '';
+  if (RANGE_FROM && RANGE_FROM === RANGE_TO && RANGE_TO < maxDate) return RANGE_TO;
+  return SITE_LATEST;
+}
+
+// 이력에서 date 시점의 사이트. 이력이 없으면 undefined.
+function siteFromHistory(sku, date) {
+  const h = SITE_HISTORY[sku];
+  if (!h) return undefined;
+  let best = null;
+  for (const d in h) if (d <= date && (best === null || d > best)) best = d;
+  return best === null ? undefined : (h[best] || '');
+}
+
+function effectiveSiteMap(siteMap, asOf) {
+  if (asOf === SITE_LATEST) return siteMap;
+  const out = Object.assign({}, siteMap);
+  for (const sku in SITE_HISTORY) {
+    const v = siteFromHistory(sku, asOf);
+    if (v === undefined) continue;
+    if (v) out[sku] = v; else delete out[sku];
+  }
+  return out;
+}
+
+function allSiteNames(siteMap) {
+  const set = new Set(Object.values(siteMap || {}).filter(Boolean));
+  for (const sku in SITE_HISTORY) {
+    const h = SITE_HISTORY[sku] || {};
+    for (const d in h) if (h[d]) set.add(h[d]);
+  }
+  return set;
+}
+
+function nextDay(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(y, m - 1, d + 1);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+
+// 지금 화면에서 사이트를 바꾸면 어느 날짜에 기록되는지
+function siteEditTarget() {
+  const asOf = siteAsOf();
+  if (asOf === SITE_LATEST) {
+    const today = todayStr();
+    return { date: today, pastOnly: false, label: `오늘(${today.slice(5)})부터 적용 · 지난 날짜는 그대로` };
+  }
+  return { date: asOf, pastOnly: true, label: `${asOf.slice(5)} 하루만 변경 · 다른 날짜는 그대로` };
+}
+
 function updateSiteText() {
   const el = document.getElementById('siteText');
   if (SITE_FILTER.size === 0) { el.textContent = '전체'; el.classList.add('muted'); return; }
@@ -1428,18 +1521,20 @@ function buildSiteFilter(siteMap, priceRes) {
     const site = sku && siteMap[sku];
     if (site) counts[site] = (counts[site] || 0) + 1;
   }
-  SITE_ALL = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
-
-  // 색상 인덱스 결정론적 배정: 이름 정렬 순 → 사이트 개수가 늘어나도
-  // 기존 사이트의 색은 그대로 유지.
-  const sortedNames = Object.keys(counts).sort();
+  // 색상 인덱스 결정론적 배정: 이름 정렬 순. 지난 날짜에만 있던 사이트도 포함해
+  // 날짜를 바꿔도 같은 사이트는 같은 색.
+  const known = allSiteNames(priceRes.siteMap || {});
+  Object.keys(counts).forEach(n => known.add(n));
+  const sortedNames = Array.from(known).sort();
   SITE_COLOR_INDEX = {};
   sortedNames.forEach((name, i) => { SITE_COLOR_INDEX[name] = i; });
 
-  // 사라진 사이트는 필터에서 제거
+  // 어디에도 없는 사이트만 필터에서 제거 (그날 0건인 사이트는 선택 유지, 0으로 표시)
   for (const s of Array.from(SITE_FILTER)) {
-    if (!counts[s]) SITE_FILTER.delete(s);
+    if (!known.has(s)) SITE_FILTER.delete(s);
+    else if (!counts[s]) counts[s] = 0;
   }
+  SITE_ALL = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
 
   const list = document.getElementById('siteList');
   list.innerHTML = SITE_ALL.map(s => {
@@ -1598,9 +1693,11 @@ document.getElementById('catNone').addEventListener('click', () => {
   if (CURRENT_STATE) render(CURRENT_STATE);
 });
 
-// ===== 사이트 편집 undo/redo (site-map 스냅샷 기반) =====
+// ===== 사이트 편집 undo/redo =====
+// 항목 = { mapBefore, mapAfter, opsBefore, opsAfter }. map 은 site-map 전체(하루만 변경이면 null),
+// ops 는 site-history 변경 목록.
 const SITE_UNDO_LIMIT = 50;
-const siteUndoStack = [];  // 이전 상태들
+const siteUndoStack = [];
 const siteRedoStack = [];
 
 function updateUndoButtons() {
@@ -1608,8 +1705,8 @@ function updateUndoButtons() {
   document.getElementById('btnRedo').disabled = siteRedoStack.length === 0;
 }
 
-function pushUndoSnapshot(prevMap) {
-  siteUndoStack.push(JSON.stringify(prevMap || {}));
+function pushSiteUndo(entry) {
+  siteUndoStack.push(entry);
   if (siteUndoStack.length > SITE_UNDO_LIMIT) siteUndoStack.shift();
   siteRedoStack.length = 0;
   updateUndoButtons();
@@ -1624,31 +1721,53 @@ async function postSiteMap(mapObj) {
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
 }
 
-async function applySiteMapAndRender(mapObj) {
-  await postSiteMap(mapObj);
+async function postSiteHistoryOps(ops) {
+  const resp = await fetch('/api/site-history', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ ops }),
+  });
+  if (!resp.ok) throw new Error('이력 저장 HTTP ' + resp.status);
+  return await resp.json();
+}
+
+// site-history op 저장 → (최신 변경이면) site-map 저장 → 다시 그림
+async function applySiteChange(mapObj, ops) {
+  if (ops && ops.length) SITE_HISTORY = (await postSiteHistoryOps(ops)) || {};
+  if (mapObj) await postSiteMap(mapObj);
   if (CURRENT_STATE) {
-    CURRENT_STATE.siteMap = mapObj;
-    buildSiteFilter(mapObj, CURRENT_STATE);
+    if (mapObj) CURRENT_STATE.siteMap = mapObj;
+    SITE_FILTER_KEY = '';
     render(CURRENT_STATE);
   }
 }
 
 async function doSiteUndo() {
   if (!siteUndoStack.length) return;
-  const cur = CURRENT_STATE && CURRENT_STATE.siteMap ? CURRENT_STATE.siteMap : {};
-  const prevStr = siteUndoStack.pop();
-  siteRedoStack.push(JSON.stringify(cur));
+  const it = siteUndoStack.pop();
   updateUndoButtons();
-  try { await applySiteMapAndRender(JSON.parse(prevStr)); } catch (e) { console.warn('undo 실패:', e); }
+  try {
+    await applySiteChange(it.mapBefore, it.opsBefore);
+    siteRedoStack.push(it);
+  } catch (e) {
+    siteUndoStack.push(it);
+    console.warn('undo 실패:', e);
+  }
+  updateUndoButtons();
 }
 
 async function doSiteRedo() {
   if (!siteRedoStack.length) return;
-  const cur = CURRENT_STATE && CURRENT_STATE.siteMap ? CURRENT_STATE.siteMap : {};
-  const nextStr = siteRedoStack.pop();
-  siteUndoStack.push(JSON.stringify(cur));
+  const it = siteRedoStack.pop();
   updateUndoButtons();
-  try { await applySiteMapAndRender(JSON.parse(nextStr)); } catch (e) { console.warn('redo 실패:', e); }
+  try {
+    await applySiteChange(it.mapAfter, it.opsAfter);
+    siteUndoStack.push(it);
+  } catch (e) {
+    siteRedoStack.push(it);
+    console.warn('redo 실패:', e);
+  }
+  updateUndoButtons();
 }
 
 document.getElementById('btnUndo').addEventListener('click', doSiteUndo);
@@ -1675,6 +1794,7 @@ let SITE_EDIT_CUR = '';
 function openSiteEditor(anchor, sku, curSite) {
   SITE_EDIT_SKU = sku;
   SITE_EDIT_CUR = curSite;
+  document.getElementById('siteEditHint').textContent = siteEditTarget().label;
   siteEditInput.value = '';
   siteEditStatus.textContent = '';
   siteEditStatus.className = 'edit-status';
@@ -1718,13 +1838,42 @@ async function saveSiteEdit(sku, newSite) {
   siteEditStatus.textContent = '저장 중...';
   siteEditStatus.className = 'edit-status';
   try {
-    const r = await fetch('/api/site-map?t=' + Date.now(), { cache: 'no-store' });
-    const current = r.ok ? await r.json() : {};
-    pushUndoSnapshot(current);
-    const updated = Object.assign({}, current);
-    if (newSite) updated[sku] = newSite;
-    else delete updated[sku];
-    await applySiteMapAndRender(updated);
+    const target = siteEditTarget();
+    const [rm, rh] = await Promise.all([
+      fetch('/api/site-map?t=' + Date.now(), { cache: 'no-store' }),
+      fetch('/api/site-history?t=' + Date.now(), { cache: 'no-store' }),
+    ]);
+    if (!rm.ok || !rh.ok) throw new Error('최신 사이트 정보를 읽지 못함');
+    const curMap = (await rm.json()) || {};
+    SITE_HISTORY = (await rh.json()) || {};
+    const h = Object.assign({}, SITE_HISTORY[sku] || {});
+    const siteBefore = (date) => {
+      const v = siteFromHistory(sku, date);
+      return v !== undefined ? v : (curMap[sku] || '');
+    };
+    const site = newSite || '';
+    const ops = [];
+    // 이 SKU 첫 변경이면 지금 사이트를 기준값으로 남겨 지난 날짜가 그대로 보이게
+    if (!Object.keys(h).length) ops.push({ sku, date: '0000-00-00', site: curMap[sku] || '' });
+    // 지난 날짜 하루만 변경: 다음 날부터는 원래 사이트로 돌아가게 고정
+    if (target.pastOnly) {
+      const nd = nextDay(target.date);
+      if (!(nd in h) && nd <= todayStr()) {
+        const keep = siteBefore(nd);
+        if (keep !== site) ops.push({ sku, date: nd, site: keep });
+      }
+    }
+    ops.push({ sku, date: target.date, site });
+    const opsBefore = ops.map(o => (o.date in h)
+      ? { sku, date: o.date, site: h[o.date] }
+      : { sku, date: o.date, del: true });
+    let mapAfter = null;
+    if (!target.pastOnly) {
+      mapAfter = Object.assign({}, curMap);
+      if (site) mapAfter[sku] = site; else delete mapAfter[sku];
+    }
+    await applySiteChange(mapAfter, ops);
+    pushSiteUndo({ mapBefore: mapAfter ? curMap : null, mapAfter, opsBefore, opsAfter: ops });
     siteEditStatus.textContent = '저장됨';
     siteEditStatus.className = 'edit-status ok';
     setTimeout(closeSiteEditor, 400);
@@ -2004,7 +2153,7 @@ document.getElementById('btnDownload').addEventListener('click', () => {
   const skuMap = CURRENT_STATE.skuMap || {};
   const skuNameMap = CURRENT_STATE.skuNameMap || {};
   const normName = s => String(s||'').replace(/\s+/g,'').toLowerCase();
-  const siteMap = CURRENT_STATE.siteMap || {};
+  const siteMap = CURRENT_STATE.siteMapView || CURRENT_STATE.siteMap || {};   // 화면과 같은 기준일
   const filterActive = SITE_FILTER && SITE_FILTER.size > 0;
 
   const orderIdx = new Map(order.map((k, i) => [k, i]));
@@ -2202,11 +2351,12 @@ load();
 let SYNC_SIG = '';
 async function syncSignature() {
   try {
-    const [m, s] = await Promise.all([
+    const [m, s, h] = await Promise.all([
       fetch('/api/price-memos?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()),
       fetch('/api/site-map?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text()),
+      fetch('/api/site-history?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : ''),
     ]);
-    return m.length + ':' + s.length + ':' + m.slice(-64) + s.slice(-64);
+    return m.length + ':' + s.length + ':' + h.length + ':' + m.slice(-64) + s.slice(-64) + h.slice(-64);
   } catch { return SYNC_SIG; }
 }
 function isEditing() {
