@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-22",
+  "updated_at": "2026-12-23",
   "source": "oa_ops.crawl_coupang_daily (출고/입고) + mart_sales_daily (매출/마진) · channel=coupang",
   "months": [
     "2026-08",
@@ -34,10 +34,10 @@
       "mgn": 652888312
     },
     "2026-12": {
-      "out": 85156,
-      "in": 101120,
-      "amt": 1619595828,
-      "mgn": 589298697
+      "out": 89999,
+      "in": 111768,
+      "amt": 1782108808,
+      "mgn": 648821533
     }
   }
 }
