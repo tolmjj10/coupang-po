@@ -238,6 +238,19 @@
     font-size: 12.5px;
   }
   .awards-row:last-child { border-bottom: 0; }
+  /* 제품에 커서 → 계약번호 (차트 툴팁과 같은 모양) */
+  .awards-row[data-contract] { position: relative; border-radius: 6px; }
+  .awards-row[data-contract]:hover { background: var(--accent-light); }
+  .awards-row[data-contract]::after {
+    content: '계약번호 ' attr(data-contract);
+    position: absolute; left: 80px; bottom: calc(100% - 2px); z-index: 5;
+    pointer-events: none; white-space: nowrap;
+    background: #2a1a15; color: #fff;
+    font-size: 11px; font-weight: 600; padding: 5px 9px; border-radius: 6px;
+    font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+    opacity: 0; transform: translateY(2px); transition: opacity .1s, transform .1s;
+  }
+  .awards-row[data-contract]:hover::after { opacity: 1; transform: translateY(0); }
   .awards-sku {
     font-size: 11px; color: var(--text-hint); font-variant-numeric: tabular-nums;
     min-width: 66px; flex-shrink: 0;
@@ -1005,14 +1018,15 @@
     /* ───────── ③ 어워즈 (하드코딩) ───────── */
     (function renderAwards(){
       const start = '2027-01-01', end = '2027-06-20';
+      // contract: 어워즈 계약번호 7자리 (제품에 커서 올리면 표시)
       const items = [
-        { sku: '12846215', name: '오아클린이워터B-화이트' },
-        { sku: '69772629', name: '오아클린이워터B-UV-포그밀크' },
-        { sku: '69096297', name: '오아클린이퓨어Pro-클라우디블루' },
+        { sku: '12846215', name: '오아클린이워터B-화이트',         contract: '2707043' },
+        { sku: '69772629', name: '오아클린이워터B-UV-포그밀크',    contract: '2706407' },
+        { sku: '69096297', name: '오아클린이퓨어Pro-클라우디블루', contract: '2706797' },
         { sku: '50723598', name: '보아르슈즈쏙-화이트' },
-        { sku: '12585217', name: '보아르아이워시' },
-        { sku: '69767288', name: '보아르비드틱S-블랙' },
-        { sku: '18291047', name: '보아르아가맘마보틀워머' },
+        { sku: '12585217', name: '보아르아이워시',                 contract: '2707079' },
+        { sku: '69767288', name: '보아르비드틱S-블랙',             contract: '2706725' },
+        { sku: '18291047', name: '보아르아가맘마보틀워머',         contract: '2707006' },
       ];
       const today = new Date(); today.setHours(0,0,0,0);
       const sd = new Date(start), ed = new Date(end);
@@ -1028,9 +1042,9 @@
         dd.textContent = `종료 D-${n}`;
       }
       document.getElementById('awards-list').innerHTML = items.map(x => `
-        <div class="awards-row">
+        <div class="awards-row"${x.contract ? ` data-contract="${x.contract}"` : ''}>
           <span class="awards-sku">${x.sku}</span>
-          <span class="awards-name" title="${x.name.replace(/"/g,'&quot;')}">${x.name}</span>
+          <span class="awards-name"${x.contract ? '' : ` title="${x.name.replace(/"/g,'&quot;')}"`}>${x.name}</span>
         </div>`).join('');
     })();
 
