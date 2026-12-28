@@ -3,7 +3,7 @@
   "source": "mart_sales_daily (실매출) + crawl_coupang_daily.inbound × margin.cost (입고기준 VAT 포함)",
   "current_month": "2026-12",
   "kpi": {
-    "sales_this": 1937927378,
+    "sales_this": 1937930924,
     "cost_this": 2116605427,
     "sales_ly": 1436370078,
     "cost_ly": 1472387719
