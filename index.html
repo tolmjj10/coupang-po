@@ -555,8 +555,17 @@
       </div>
     </div>
 
-    <!-- 광고 -->
-    <div class="nav-item" data-target="ads"><span>광고</span></div>
+    <!-- 광고 ▾ (광고 현황, 광고 분석) -->
+    <div class="nav-group" data-group="ads">
+      <div class="nav-item nav-trigger">
+        <span>광고</span>
+        <svg class="nav-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="nav-dropdown">
+        <div class="nav-item" data-target="ads"><span>광고 현황</span></div>
+        <div class="nav-item" data-target="ads-analysis"><span>광고 분석</span></div>
+      </div>
+    </div>
 
     <!-- 정산 ▾ (월별정산, PPM) -->
     <div class="nav-group" data-group="settlement">
@@ -671,6 +680,7 @@
     <iframe id="frame-price" data-src="/price.html?embed=1"></iframe>
     <iframe id="frame-sales" data-src="/sales.html?embed=1"></iframe>
     <iframe id="frame-ads" data-src="/ads.html?embed=1"></iframe>
+    <iframe id="frame-ads-analysis" data-src="/ads-analysis.html?embed=1"></iframe>
     <iframe id="frame-settlement" data-src="/settlement.html?embed=1"></iframe>
     <iframe id="frame-ppm" data-src="/ppm.html?embed=1"></iframe>
     <div id="changelog-view" class="changelog-view">
@@ -700,6 +710,7 @@
     price:      document.getElementById('frame-price'),
     sales:      document.getElementById('frame-sales'),
     ads:        document.getElementById('frame-ads'),
+    'ads-analysis': document.getElementById('frame-ads-analysis'),
     settlement: document.getElementById('frame-settlement'),
     ppm:        document.getElementById('frame-ppm')
   };
@@ -1255,6 +1266,8 @@
       done: '완료', manager: '담당자',
       // 메모/기타
       memo: '메모', note: '메모', reviewCount: '리뷰수',
+      // 광고 분석 조치 기록
+      before: '변경 전', after: '변경 후', by: '작성자', camp: '캠페인', kw: '키워드',
       filename: '파일명', m: '월', d: '일', key: '키',
       // 정산
       cpc: 'CPC', coupon: '쿠폰', sales: '매출', returns: '반품',

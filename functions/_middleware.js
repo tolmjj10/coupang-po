@@ -220,7 +220,7 @@ function safeNext(nextRaw) {
 
 // 허브 탭 주소 (/ads 등). 브라우저로 직접 열면 메뉴가 있는 허브(index.html)를 준다.
 // 같은 이름의 속 화면(ads.html 등)은 허브의 iframe(?embed=1)이 불러온다.
-const HUB_TABS = new Set(['order', 'inbound', 'new', 'margin', 'promotion', 'price', 'sales', 'ads', 'settlement', 'ppm', 'changelog']);
+const HUB_TABS = new Set(['order', 'inbound', 'new', 'margin', 'promotion', 'price', 'sales', 'ads', 'ads-analysis', 'settlement', 'ppm', 'changelog']);
 
 function isHubTab(request, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false;
