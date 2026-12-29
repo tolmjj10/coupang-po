@@ -633,6 +633,8 @@
     background: #a8691a; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9);
     pointer-events: none;
   }
+  /* 계약서 번호가 적힌 행 = 실제로 진행한 건 → 줄 전체 연한 회색 */
+  tbody tr.has-contract td, tbody tr.has-contract:hover td { background: #e9e9e7; }
   #memoPopover {
     position: fixed;
     z-index: 1000;
@@ -2413,7 +2415,7 @@ window.addEventListener('beforeunload', () => {
     memoPop.classList.add('open');
     setTimeout(() => memoText.focus(), 0);
   }
-  function close() { memoPop.classList.remove('open'); memoTargetId = null; }
+  function close() { memoPop.classList.remove('open'); memoTargetId = null; window.__applyMemoIndicators?.(); }
 
   function commitIfChanged() {
     if (!memoTargetId) return;
@@ -2516,12 +2518,16 @@ window.addEventListener('beforeunload', () => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveMemo(memoText.value); }
   });
 
+  // 계약서 번호 = 메모 안의 7자리 숫자 (SKU 메모, 기획전·체험단은 묶음 메모도 인정)
+  const hasContract = r => [r.memo, r.planMemo, r.expMemo].some(t => /(^|\D)\d{7}(?!\d)/.test(t || ''));
+
   // 렌더 직후 기존 메모가 있는 행에 클래스/툴팁 적용
   const origApply = window.__applyMemoIndicators = () => {
     document.querySelectorAll('input[data-k="skuId"]').forEach(inp => {
       const tr = inp.closest('tr[data-id]');
       if (!tr) return;
       const row = data.find(r => r.id === tr.dataset.id);
+      tr.classList.toggle('has-contract', !!row && hasContract(row));
       const td = inp.closest('td');
       if (!td) return;
       if (row && row.memo) {
