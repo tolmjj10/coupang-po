@@ -189,7 +189,7 @@ function detail(cid) {
   const { k, desc } = ksort(cid), sgn = desc ? -1 : 1, all = [...m.values()].map(derive);
   const cmp = (a, b) => (k === 'name' ? sgn * a.name.localeCompare(b.name, 'ko', { numeric: true }) : a[k] === b[k] ? 0 : sgn * (a[k] < b[k] ? -1 : 1))
     || b.rev - a.rev || b.cost - a.cost || b.imp - a.imp;
-  return { areas: ar.filter(a => a.imp || a.cost || a.rev).map(derive), none: all.filter(noClick).sort(cmp),
+  return { areas: [ar[1], ar[0], ar[2]].filter(a => a.imp || a.cost || a.rev).map(derive), none: all.filter(noClick).sort(cmp),
     words: all.filter(w => !noClick(w)).sort(cmp) };
 }
 function derive(g) {
