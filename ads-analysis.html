@@ -39,7 +39,7 @@
   .box { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); overflow: auto; max-height: calc(100vh - 60px); }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
-  th { position: sticky; top: 0; z-index: 2; background: #fff; color: var(--text-hint); font-weight: 600; user-select: none; }
+  th { position: sticky; top: 0; z-index: 4; background: #fff; color: var(--text-hint); font-weight: 600; user-select: none; }
   th[data-k] { cursor: pointer; } th.on { color: var(--text); }
   .s { text-align: left; }
   tbody tr:hover td { background: var(--hover); }
@@ -52,6 +52,13 @@
   .link { font: inherit; background: none; border: 0; padding: 0; color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
   .done { display: block; font-size: 11px; color: var(--warn); font-weight: 600; margin-top: 3px; }
   td.wk { vertical-align: top; line-height: 1.55; } td.wk b { font-size: 13px; }
+  .tog { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .tog::before { content: '▸'; display: inline-block; width: 14px; color: var(--text-hint); font-weight: 400; } .tog[aria-expanded=true]::before { content: '▾'; }
+  .tog:hover { text-decoration: underline; } .tog + small { padding-left: 14px; }
+  tr.open td { background: var(--sel) !important; position: sticky; top: var(--st, 36px); z-index: 2; }
+  tr.khead > * { position: sticky; top: var(--st, 80px); z-index: 1; background: var(--hover) !important; font-size: 12px; }
+  tr.sub td { font-size: 12px; padding-top: 6px; padding-bottom: 6px; } tr.sub td.name, tr.khead th.name { padding-left: 38px; }
+  tr.sub td.why { line-height: 1.4; } tr.sub.area td { color: var(--text-hint); } tr.sub.sold td { font-weight: 700; } tr.sub.nc td { color: var(--neg); }
   .empty { padding: 40px 20px; text-align: center; color: var(--text-hint); font-size: 13px; }
   dialog { border: 1px solid #dfdfdc; padding: 20px 22px; width: min(460px, calc(100vw - 32px)); color: var(--text); }
   dialog::backdrop { background: rgba(55,53,47,.35); }
@@ -106,7 +113,8 @@ const TYPES = ['입찰가 올림', '입찰가 내림', '키워드 제외', '키�
 const MIN_ORD = 3, MIN_CLK0 = 100, GOOD = 1.5, KW_UP_ORD = 5, KW_BAD = .9;
 const S = { period: '14', brand: '', view: 'fix', sub: 'up', rec: 'live', camp: '' }, SORT = {};
 let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {}, ACTS = [], actErr = '', A = null, rseq = 0, dseq = 0, lastRows = [];
-const loaded = {};
+const loaded = {}, OPEN = new Set(), FULL = new Set(), KS = {};   // 펼친 캠페인, 키워드 모두 보기, 캠페인별 키워드 정렬
+let SUBS = [];
 
 const get = async (u, o) => { const r = await fetch(u, o || { cache: 'no-cache' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
 const loadMonth = ym => loaded[ym] ||= get(`data/ads/${ym}.json`).then(j => { Object.assign(CAMPS, j.camps); Object.assign(ITEMS, j.items); Object.assign(ROWS, j.days); }).catch(e => { delete loaded[ym]; throw e; });
@@ -156,16 +164,16 @@ function analyze(days, prev) {
     if (!c || !c.t) continue;
     for (const r of rs) { const k = cid + '\n' + r[1]; let g = km.get(k); if (!g) km.set(k, g = { ...zero(), cid, kw: r[1], c }); add(g, r, 2); }
   }
-  for (const g of km.values()) {
-    if (!g.cost) continue;
-    const t = g.c.t, aov = g.ord ? g.rev / g.ord : g.c.aov, e = expOrd(g, t, aov), R = roas(g);
-    const cls = !g.ord ? (e >= MIN_ORD || (!aov && g.clk >= MIN_CLK0) ? 'out' : '') : e >= MIN_ORD && R < t * KW_BAD ? 'down' : g.ord >= KW_UP_ORD && R >= t * GOOD ? 'up' : '';
-    if (!cls) continue;
-    const now = cpc(g), be = g.rev / Math.max(1, g.clk) * 100 / t, r10 = x => Math.max(100, Math.round(x / 10) * 10);
-    Object.assign(g, { cls, t, roas: R, cpc: now, name: g.c.name, camp: g.c.name, profit: profit(g, t), rec: cls === 'up' ? r10(now * 1.2) : cls === 'down' ? r10(Math.max(now * .7, Math.min(be, now * .95))) : 0 });
-    kws.push(g); g.c.kws.push(g);
-  }
+  for (const g of km.values()) if (g.cost && judge(g)) { kws.push(g); g.c.kws.push(g); }
   return { camps, kws, days, prev };
+}
+
+/* 키워드 하나 판단: up 올리기 / down 내리기 / out 제외 / '' 조정 의견 없음 */
+function judge(g) {
+  const t = g.c.t, aov = g.ord ? g.rev / g.ord : g.c.aov, e = expOrd(g, t, aov), R = roas(g), now = cpc(g), be = t ? g.rev / Math.max(1, g.clk) * 100 / t : 0, r10 = x => Math.max(100, Math.round(x / 10) * 10);
+  const cls = !t || !g.cost ? '' : !g.ord ? (e >= MIN_ORD || (!aov && g.clk >= MIN_CLK0) ? 'out' : '') : e >= MIN_ORD && R < t * KW_BAD ? 'down' : g.ord >= KW_UP_ORD && R >= t * GOOD ? 'up' : '';
+  Object.assign(g, { cls, t, roas: R, cpc: now, name: g.c.name, camp: g.c.name, profit: t ? profit(g, t) : null, rec: cls === 'up' ? r10(now * 1.2) : cls === 'down' ? r10(Math.max(now * .7, Math.min(be, now * .95))) : 0 });
+  return cls;
 }
 
 /* 왜 이 분류인지 + 무엇부터 볼지 */
@@ -234,9 +242,9 @@ function passAct(r) {
   if (($('cat').value || $('owner').value) && !(g && passCamp({ ...g, name: '' }, q))) return false;
   return !q || `${r.camp} ${its} ${r.kw} ${r.memo} ${r.by} ${r.type}`.toLowerCase().includes(q);
 }
-const CARD = { fix: '수정 필요', kw: '키워드 조정', good: '잘 되는 중', keep: '유지', hold: '판단 보류', rec: '조치 기록' };
+const CARD = { fix: '수정 필요', kw: '키워드 조정', good: '고효율', keep: '유지', hold: '판단 보류', rec: '조치 기록' };
 const NOTE = {
-  fix: '기준 ROAS에 못 미치는 캠페인. 손실이 큰 순서',
+  fix: '기준 ROAS에 못 미치는 캠페인. 손실이 큰 순서. 캠페인명을 누르면 키워드가 펼쳐짐',
   good: '기준 ROAS의 1.5배를 넘는 캠페인. 이익이 큰 순서', keep: '기준은 넘지만 1.5배에는 못 미치는 캠페인', hold: '주문 3건을 받을 만큼 광고비를 쓰지 않아 아직 판단하지 않는 캠페인',
   up: '주문 5건 이상이고 ROAS가 기준의 1.5배를 넘는 키워드. 광고센터에 등록돼 있지 않으면 키워드를 추가한 뒤 입찰가 설정', down: '팔리기는 하지만 ROAS가 기준에 못 미치는 키워드', out: '주문 3건을 받을 만큼 썼는데 주문이 없는 키워드',
   rec: '조치 전 7일과 조치 다음 날부터 1주씩 비교. 광고 후 이익이 늘면 효과 있음'
@@ -251,16 +259,54 @@ const COL_K = [['kw', '키워드 / 캠페인', 1], ['cost', '광고비'], ['rev'
 
 function table(cols, rows, line, key, def) {
   const { k, d } = SORT[key] || def, sgn = d ? -1 : 1;
+  SUBS = [];
   rows.sort((a, b) => { const x = a[k], y = b[k]; if (x == null || y == null) return (x == null) - (y == null); return typeof x === 'string' ? sgn * x.localeCompare(y, 'ko', { numeric: true }) : x === y ? b.cost - a.cost : sgn * (x < y ? -1 : 1); });
   lastRows = rows;
   $('count').textContent = `${n0(rows.length)}개`;
   if (!rows.length) return '<div class="empty">해당하는 항목이 없습니다.</div>';
   return `<table><thead><tr>${cols.map(c => c[0] ? `<th tabindex="0" data-k="${c[0]}" class="${c[2] ? 's ' : ''}${c[0] === k ? 'on' : ''}" aria-sort="${c[0] === k ? (d ? 'descending' : 'ascending') : 'none'}">${c[1]}${c[0] === k ? (d ? ' ↓' : ' ↑') : ''}</th>` : `<th class="${c[2] ? 's' : ''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(line).join('')}</tbody></table>`;
 }
-const campLine = (g, i) => `<tr><td class="s name" title="${esc(g.name + '\n' + g.its.map(x => `${x.name} (${x.sku})`).join('\n'))}"><b>${esc(g.name)}</b><small>${esc(prods(g))}</small></td><td class="s why">${reason(g)}</td>`
-  + `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${g.t && g.cls !== 'hold' ? (g.roas < g.t ? 'bad' : 'good') : ''}">${n0(g.roas)}%</td><td>${g.t ? n0(g.t) + '%' : '-'}</td><td>${g.prev == null ? '-' : n0(g.prev) + '%'}</td><td>${money(g.profit)}</td>${acts(i, g.cid)}</tr>`;
+const recTxt = g => g.cls === 'out' ? '<b>제외</b>' : g.c.ai ? '<span class="wait" title="AI 캠페인은 키워드별 입찰가를 정할 수 없음">AI 캠페인</span>' : `<b>${n0(g.rec)}원</b> <small>${g.rec >= g.cpc ? '+' : ''}${n0((g.rec / g.cpc - 1) * 100)}%</small>`;
+
+/* 캠페인 펼침: 고른 기간의 지면 합계 + 키워드 전체 */
+const COL_S = [['kw', '키워드', 1], ['cls', '조정 의견', 1], ['cost', '광고비'], ['rev', '광고매출'], ['ord', '주문'], ['roas', 'ROAS'], ['clk', '클릭'], ['cpc', '평균 CPC'], ['profit', '광고 후 이익'], [null, '']];
+const ORDER = { up: 3, down: 2, out: 1, '': 0 };
+function kwRows(c) {
+  const m = new Map();
+  for (const d of A.days) for (const r of KW[d]?.get(c.cid) || []) { let g = m.get(r[1]); if (!g) m.set(r[1], g = { ...zero(), cid: c.cid, kw: r[1], c }); add(g, r, 2); }
+  const { k, d } = KS[c.cid] || { k: 'rev', d: true }, sgn = d ? -1 : 1, val = g => k === 'cls' ? ORDER[g.cls] : g[k];
+  const l = [...m.values()]; l.forEach(judge);
+  return l.sort((a, b) => { const x = val(a), y = val(b); return (k === 'kw' ? sgn * x.localeCompare(y, 'ko', { numeric: true }) : x === y ? 0 : sgn * (x < y ? -1 : 1)) || b.rev - a.rev || b.cost - a.cost || b.imp - a.imp; });
+}
+function subRows(c) {
+  if (!OPEN.has(c.cid)) return '';
+  const { k, d } = KS[c.cid] || { k: 'rev', d: true }, all = kwRows(c), none = all.filter(g => !g.clk && !g.rev), words = all.filter(g => g.clk || g.rev), full = FULL.has(c.cid);
+  const line = (t, cls = '') => `<tr class="sub ${cls}"><td class="s name" style="max-width:none" colspan="10">${t}</td></tr>`;
+  const more = (l, n, t) => !full && l.length > n ? line(`<button type="button" class="link" data-full="${esc(c.cid)}">${t} ${n0(l.length)}개 모두 보기</button>`) : '';
+  const nums = g => `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${c.t && g.cost && g.cls ? (g.roas < c.t ? 'bad' : 'good') : ''}">${g.cost ? n0(roas(g)) + '%' : '-'}</td><td>${n0(g.clk)}</td><td>${g.clk ? n0(cpc(g)) + '원' : '-'}</td><td>${c.t && g.cost ? money(profit(g, c.t)) : '-'}</td>`;
+  const row = (g, cls) => { const i = SUBS.push(g) - 1, done = recent(c.cid, g.kw);
+    return `<tr class="sub ${cls}"><td class="s name" title="${esc(g.kw)}">${esc(g.kw)}</td><td class="s why">${g.cls ? ({ up: '올리기 ', down: '내리기 ', out: '' })[g.cls] + recTxt(g) : cls === 'nc' ? `노출 ${n0(g.imp)}회` : ''}</td>${nums(g)}<td><button type="button" class="btn" data-sub="${i}">조치 기록</button>${done ? `<span class="done">${md(done.date)} ${esc(done.type)}</span>` : ''}</td></tr>`; };
+  const areas = [1, 0, 2].filter(i => c.ar[i].imp || c.ar[i].cost || c.ar[i].rev).map(i => `<tr class="sub area"><td class="s name">${AREAS[i]} 합계</td><td></td>${nums(c.ar[i])}<td></td></tr>`).join('');
+  const head = `<tr class="sub khead" data-cid="${esc(c.cid)}">${COL_S.map(h => h[0] ? `<th tabindex="0" data-ks="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === 'kw' ? 'name ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (d ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (d ? ' ↓' : ' ↑') : ''}</th>` : '<td></td>').join('')}</tr>`;
+  return areas + (all.length ? head : '') + (words.length ? (full ? words : words.slice(0, 50)).map(g => row(g, g.rev > 0 ? 'sold' : '')).join('') + more(words, 50, '키워드') : line('이 기간에 클릭이나 주문이 있는 검색 키워드가 없습니다.'))
+    + (none.length ? line(`클릭 없는 키워드 ${n0(none.length)}개 · 하루 노출 20회 이상`, 'nc') + (full ? none : none.slice(0, 20)).map(g => row(g, 'nc')).join('') + more(none, 20, '클릭 없는 키워드') : '');
+}
+/* 펼친 캠페인명과 키워드 머리글은 그 캠페인을 보는 동안 위에 고정 */
+function stick() {
+  const box = $('box'), top = box.scrollTop, H = (box.querySelector('thead')?.offsetHeight || 0) - 2;
+  const pos = [...box.querySelectorAll('tr.open')].map(o => {
+    let n = o.nextElementSibling, h = null;
+    while (n && n.classList.contains('sub')) { if (n.classList.contains('khead')) h = n; n = n.nextElementSibling; }
+    return [o, h, o.offsetHeight, Math.min(H, n ? n.offsetTop - top - o.offsetHeight - (h ? h.offsetHeight : 0) : H)];
+  });
+  for (const [o, h, oh, y] of pos) { o.style.setProperty('--st', y + 'px'); if (h) h.style.setProperty('--st', y + oh - 3 + 'px'); }
+}
+const redraw = () => { const t = $('box').scrollTop; draw(); if (S.view !== 'rec') { $('box').scrollTop = t; stick(); } };
+
+const campLine = (g, i) => `<tr class="${OPEN.has(g.cid) ? 'open' : ''}"><td class="s name" title="${esc(g.name + '\n' + g.its.map(x => `${x.name} (${x.sku})`).join('\n'))}"><button type="button" class="tog" data-c="${esc(g.cid)}" aria-expanded="${OPEN.has(g.cid)}">${esc(g.name)}</button><small>${esc(prods(g))}</small></td><td class="s why">${reason(g)}</td>`
+  + `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${g.t && g.cls !== 'hold' ? (g.roas < g.t ? 'bad' : 'good') : ''}">${n0(g.roas)}%</td><td>${g.t ? n0(g.t) + '%' : '-'}</td><td>${g.prev == null ? '-' : n0(g.prev) + '%'}</td><td>${money(g.profit)}</td>${acts(i, g.cid)}</tr>${subRows(g)}`;
 const kwLine = (g, i) => `<tr><td class="s name" title="${esc(g.kw + '\n' + g.name)}"><b>${esc(g.kw)}</b><small>${esc(g.name)}</small></td><td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.clk)}</td><td>${n0(g.ord)}</td>`
-  + `<td class="${g.roas < g.t ? 'bad' : 'good'}">${n0(g.roas)}%</td><td>${n0(g.t)}%</td><td>${n0(g.cpc)}원</td><td>${g.cls === 'out' ? '<b>제외</b>' : g.c.ai ? '<span class="wait" title="AI 캠페인은 키워드별 입찰가를 정할 수 없음">AI 캠페인</span>' : `<b>${n0(g.rec)}원</b> <small>${g.rec >= g.cpc ? '+' : ''}${n0((g.rec / g.cpc - 1) * 100)}%</small>`}</td><td>${money(g.profit)}</td>${acts(i, g.cid, g.kw)}</tr>`;
+  + `<td class="${g.roas < g.t ? 'bad' : 'good'}">${n0(g.roas)}%</td><td>${n0(g.t)}%</td><td>${n0(g.cpc)}원</td><td>${recTxt(g)}</td><td>${money(g.profit)}</td>${acts(i, g.cid, g.kw)}</tr>`;
 
 function recTable(rows) {
   lastRows = rows; $('count').textContent = `${n0(rows.length)}건`;
@@ -333,7 +379,7 @@ function openForm(f) {
   $('fErr').textContent = ''; $('fOk').disabled = false; $('dlg').showModal();
 }
 function newAct(g) {
-  const a = { fix: g.ai ? '목표 광고수익률 변경' : '입찰가 내림', good: '예산 올림', keep: '기타', hold: '기타', up: '입찰가 올림', down: '입찰가 내림', out: '키워드 제외' }[g.cls], c = g.c || g;
+  const a = { fix: g.ai ? '목표 광고수익률 변경' : '입찰가 내림', good: '예산 올림', keep: '기타', hold: '기타', up: '입찰가 올림', down: '입찰가 내림', out: '키워드 제외' }[g.cls] || '기타', c = g.c || g;
   let by = ''; try { by = localStorage.getItem('adsActBy') || ''; } catch {}
   openForm({ rec: { cid: g.cid, camp: c.name, item: c.its.map(i => i.name).join(', ').slice(0, 300), kw: g.kw || '', target: c.t, date: today(), type: a, by } });
 }
@@ -350,7 +396,7 @@ $('form').onsubmit = async e => {
   try {
     await send(form.id ? { op: 'edit', id: form.id, rec: v } : { op: 'add', rec: { ...form.rec, ...v } });
     try { localStorage.setItem('adsActBy', v.by.trim()); } catch {}
-    $('dlg').close(); draw();
+    $('dlg').close(); redraw();
   } catch (err) { $('fErr').textContent = err.message; $('fOk').disabled = false; }
 };
 $('fNo').onclick = () => $('dlg').close();
@@ -363,15 +409,37 @@ seg('period', [['7', '최근 7일'], ['14', '14일'], ['30', '30일']], 'period'
 seg('brand', [['', '전체'], ['오아', '오아'], ['보아르', '보아르']], 'brand', () => draw());
 $('cat').onchange = $('owner').onchange = $('hide').onchange = () => draw();
 let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(draw, 200); };
-$('cards').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; S.camp = ''; draw(); };
+$('cards').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.view = b.dataset.v; S.camp = ''; draw(); $('box').scrollTop = 0; };
 $('sub').onclick = e => { const b = e.target.closest('button'); if (!b) return; S[S.view === 'rec' ? 'rec' : 'sub'] = b.dataset.v; draw(); };
 $('note').onclick = e => { if (e.target.id === 'campX') { S.camp = ''; draw(); } };
 const sortBy = th => { const k = th.dataset.k, key = S.view === 'kw' ? 'k' + S.sub : S.view, on = th.classList.contains('on'), desc = th.getAttribute('aria-sort') === 'descending'; SORT[key] = { k, d: on ? !desc : !th.classList.contains('s') }; draw(); };
+function subSort(th) {
+  const box = $('box'), k = th.dataset.ks, c = th.parentElement.dataset.cid, on = th.classList.contains('on'), desc = th.getAttribute('aria-sort') === 'descending';
+  KS[c] = { k, d: on ? !desc : k !== 'kw' };
+  redraw();
+  const h = [...box.querySelectorAll('tr.khead')].find(x => x.dataset.cid === c), p = h.previousElementSibling;
+  let o = p; while (o && !o.classList.contains('open')) o = o.previousElementSibling;
+  box.scrollTop = Math.min(box.scrollTop, p.offsetTop + p.offsetHeight - box.querySelector('thead').offsetHeight - o.offsetHeight + 4);   // 정렬하면 키워드 맨 위부터
+  stick(); h.querySelector(`[data-ks="${k}"]`).focus({ preventScroll: true });
+}
+$('box').onscroll = stick;
 $('box').onclick = async e => {
   const th = e.target.closest('th[data-k]'), b = e.target.closest('button');
   if (th) return sortBy(th);
+  const ks = e.target.closest('th[data-ks]');
+  if (ks) return subSort(ks);
   if (!b) return;
-  if (b.dataset.act) newAct(lastRows[b.dataset.act]);
+  if (b.dataset.c) {
+    const c = b.dataset.c, box = $('box');
+    OPEN.has(c) ? (OPEN.delete(c), FULL.delete(c)) : OPEN.add(c);
+    redraw();
+    const t = [...box.querySelectorAll('.tog')].find(x => x.dataset.c === c);
+    if (!OPEN.has(c)) { box.scrollTop = Math.min(box.scrollTop, t.closest('tr').offsetTop - box.querySelector('thead').offsetHeight); stick(); }
+    t.focus({ preventScroll: true });
+  }
+  else if (b.dataset.full) { FULL.add(b.dataset.full); redraw(); }
+  else if (b.dataset.sub) newAct(SUBS[b.dataset.sub]);
+  else if (b.dataset.act) newAct(lastRows[b.dataset.act]);
   else if (b.dataset.kw) { S.view = 'kw'; S.sub = b.dataset.kw; S.camp = b.dataset.cid; draw(); $('box').scrollTop = 0; }
   else if (b.dataset.edit) { const r = lastRows[b.dataset.edit]; openForm({ id: r.id, rec: r }); }
   else if (b.dataset.del) {
@@ -381,7 +449,7 @@ $('box').onclick = async e => {
     try { await send({ op: 'del', id: r.id }); draw(); } catch (err) { b.disabled = false; alert(err.message); }
   }
 };
-$('box').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('th[data-k]')) sortBy(e.target); };
+$('box').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('th')) e.target.dataset.ks ? subSort(e.target) : e.target.dataset.k && sortBy(e.target); };
 
 (async () => {
   try {
