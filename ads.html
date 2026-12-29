@@ -232,7 +232,7 @@ function renderCharts(days, list) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = h;
     svg.onmousemove = e => {
       const j = Math.max(0, Math.min(days.length - 1, Math.floor((e.offsetX - L) / step)));
-      tip.textContent = `${days[j]}  ${full(vals[j])}`; tip.style.display = 'block'; tip.style.top = '2px';
+      tip.textContent = full(vals[j]); tip.style.display = 'block'; tip.style.top = '2px';
       tip.style.left = Math.max(4, Math.min(el.clientWidth - tip.offsetWidth - 4, x(j) + 14 - tip.offsetWidth / 2)) + 'px';
     };
     svg.onmouseleave = () => { tip.style.display = 'none'; };
