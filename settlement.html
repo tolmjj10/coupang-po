@@ -3114,19 +3114,29 @@ function calcDeductSum(d) {
   return (d.growth||0) + (d.premium||0) + (d.da||0) + (d.trial||0) + (d.awards||0) + (d.ppir||0);
 }
 
+// 프리미엄 데이터: 2027-01부터 매월 825,000 고정 (½ 적용된 값). 2026년까지는 settlement/deductions.json 값.
+const PREMIUM_FIXED_FROM = '2027-01';
+const PREMIUM_FIXED = 825000;
+function withFixedPremium(ym, d) {
+  return ym >= PREMIUM_FIXED_FROM ? { ...d, premium: PREMIUM_FIXED } : d;
+}
+
 function getActiveDeductions() {
   if (activeMonth === 'ALL') {
     const store = monthsStore();
     const sum = { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 };
     for (const [ym, d] of Object.entries(store)) {
-      if (!d || !d.deductions || !inActiveYear(ym)) continue;  // 전체 = 선택 연도만
-      for (const k of Object.keys(sum)) sum[k] += Number(d.deductions[k]||0);
+      if (!d || !inActiveYear(ym)) continue;  // 전체 = 선택 연도만
+      // 고정 프리미엄은 정산 파일이 올라온 월만 합산 (아직 안 온 달 제외)
+      const ded = (d.cpc || d.coupon) ? withFixedPremium(ym, d.deductions || {}) : d.deductions;
+      if (!ded) continue;
+      for (const k of Object.keys(sum)) sum[k] += Number(ded[k]||0);
     }
     return sum;
   }
   if (!activeMonth) return null;
   const store = monthsStore();
-  return (store[activeMonth] && store[activeMonth].deductions) || { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 };
+  return withFixedPremium(activeMonth, (store[activeMonth] && store[activeMonth].deductions) || { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 });
 }
 
 /* CPC 파일의 BPA 합계(신규 구매 고객 + 인지도 상승)를 활성 월의 상계 테이블에 자동 주입.
@@ -3178,7 +3188,7 @@ function onDeductInput(e) {
   entry.deductions = entry.deductions || { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 };
   entry.deductions[inp.dataset.k] = raw;
   saveMonthsStore(store);
-  document.getElementById('dp-sum').textContent = fmtWon(calcDeductSum(entry.deductions));
+  document.getElementById('dp-sum').textContent = fmtWon(calcDeductSum(getActiveDeductions()));
   // 집계 다시 렌더 (최종 순수익에 반영). 파일이 없어도 공제만의 요약은 표시.
   if (cpcData || couponData) aggregate();
   else applyDeductionsToSummary();
@@ -3417,23 +3427,6 @@ switchMonth = function(m) {
   if (!cpcData && !couponData) applyDeductionsToSummary();
 };
 
-// 1회 마이그레이션: 기존 저장된 full premium 값을 ½로 변환 (schemaVersion 2)
-function migratePremiumToHalf() {
-  const MARK = 'settle_months_schema_v2';
-  if (localStorage.getItem(MARK) === 'done') return;
-  const store = monthsStore();
-  let changed = false;
-  for (const ym of Object.keys(store)) {
-    const d = store[ym] && store[ym].deductions;
-    if (!d || d.premium == null) continue;
-    d.premium = Math.round(d.premium / 2);
-    changed = true;
-  }
-  if (changed) saveMonthsStore(store);
-  localStorage.setItem(MARK, 'done');
-  console.log('[migrate] premium 값을 ½로 변환 완료');
-}
-
 // 1회 패치: 4월 DA 28,600,000 → 15,400,000 (잘못 수집된 값 교정)
 function patch2026_04_DA() {
   const MARK = 'settle_patch_2026_04_da';
@@ -3642,7 +3635,6 @@ function augmentSkuMapFromMargin() {
   // 월별 매핑 + sku2brand 재구축 (LS에서 복원한 patotal/salesanalysis 반영)
   rebuildMonthMaps();
   // 4) 마이그/패치 (seed 로드 후)
-  migratePremiumToHalf();
   cleanupGrowthTabV1();
   patch2026_04_DA();
   patchAwardsRevertAndBrandSplit();
