@@ -48,23 +48,22 @@
   .box { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); overflow: auto; max-height: calc(100vh - 60px); }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
-  th { position: sticky; top: 0; z-index: 2; background: #fff; color: var(--text-hint); font-weight: 600; cursor: pointer; user-select: none; }
+  th { position: sticky; top: 0; z-index: 4; background: #fff; color: var(--text-hint); font-weight: 600; cursor: pointer; user-select: none; }
   th.on { color: var(--text); }
   th.s, td.s { text-align: left; }
   td.name { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
-  tr.sum td { font-weight: 700; background: var(--hover); position: sticky; top: 31px; z-index: 1; }
+  tr.sum td { font-weight: 700; background: var(--hover); position: sticky; top: 31px; z-index: 3; }
   tbody tr:not(.sum):hover td { background: var(--hover); }
   .tog { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .tog::before { content: '▸'; display: inline-block; width: 14px; color: var(--text-hint); }
   .tog[aria-expanded=true]::before { content: '▾'; }
   .tog:hover { text-decoration: underline; }
-  tr.open td { background: var(--sel); }
+  tr.open td { background: var(--sel); position: sticky; top: var(--st, 62px); z-index: 2; }
   tr.sold td { font-weight: 700; }
   tr.nc td { color: var(--neg); }
   tr.sub td { font-size: 12px; }
   tr.sub td.name { padding-left: 38px; }
-  tr.khead > * { position: sticky; top: 62px; z-index: 1; background: var(--sel) !important; font-size: 12px; }
-  tr.khead.off > * { position: static; }
+  tr.khead > * { position: sticky; top: var(--st, 94px); z-index: 1; background: var(--hover) !important; font-size: 12px; }
   tr.khead th.name { padding-left: 38px; }
   tr.sub.area td { color: var(--text-hint); }
   tr.sub .link { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); font-weight: 600; text-decoration: underline; cursor: pointer; }
@@ -296,14 +295,16 @@ function renderTable(gs) {
     + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${isCamp && OPEN.has(g.key) ? 'open ' : ''}${bold && g.qty > 0 ? 'sold' : ''}${S.view === 'kw' && noClick(g) ? 'nc' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
   $('box').scrollTop = top; stick();
 }
-/* 키워드 머리글은 그 캠페인의 키워드가 보이는 동안만 따라온다 */
+/* 펼친 캠페인명과 키워드 머리글은 그 캠페인을 보는 동안 따라오고, 다음 캠페인이 올라오면 밀려 올라간다 */
 function stick() {
-  const box = $('box');
-  for (const h of box.querySelectorAll('tr.khead')) {
-    let n = h.nextElementSibling;
-    while (n && n.classList.contains('sub')) n = n.nextElementSibling;
-    h.classList.toggle('off', !!n && n.offsetTop - box.scrollTop < 62 + h.offsetHeight);
-  }
+  const box = $('box'), top = box.scrollTop;
+  const pos = [...box.querySelectorAll('tr.open')].map(o => {
+    let n = o.nextElementSibling, h = null;
+    while (n && n.classList.contains('sub')) { if (n.classList.contains('khead')) h = n; n = n.nextElementSibling; }
+    const oh = o.offsetHeight;
+    return [o, h, oh, Math.min(62, n ? n.offsetTop - top - oh - (h ? h.offsetHeight : 0) : 62)];
+  });
+  for (const [o, h, oh, y] of pos) { o.style.setProperty('--st', y + 'px'); if (h) h.style.setProperty('--st', y + oh + 'px'); }
 }
 
 function applyPreset() {
@@ -354,7 +355,7 @@ function toggleCamp(e) {
     KSORT[c] = { k, desc: o.k === k ? !o.desc : k !== 'name' };
     renderTable(curGs);
     const h = [...box.querySelectorAll('tr.khead')].find(x => x.dataset.c === c), p = h.previousElementSibling;
-    box.scrollTop = Math.min(box.scrollTop, p.offsetTop + p.offsetHeight - 62);   // 따라온 머리글을 누르면 키워드 맨 위부터
+    box.scrollTop = Math.min(box.scrollTop, p.offsetTop + p.offsetHeight - 62 - box.querySelector('tr.open').offsetHeight);   // 따라온 머리글을 누르면 키워드 맨 위부터
     h.querySelector(`[data-ks="${k}"]`).focus({ preventScroll: true });
     return true;
   }
@@ -363,7 +364,9 @@ function toggleCamp(e) {
   const c = b.dataset.c;
   OPEN.has(c) ? (OPEN.delete(c), FULL.delete(c)) : OPEN.add(c);
   renderTable(curGs);
-  $('box').querySelector(`.tog[data-c="${c}"]`)?.focus({ preventScroll: true });
+  const box = $('box'), t = box.querySelector(`.tog[data-c="${c}"]`);
+  if (t && !OPEN.has(c)) box.scrollTop = Math.min(box.scrollTop, t.closest('tr').offsetTop - 62);   // 따라온 제목을 눌러 접으면 그 자리로
+  t?.focus({ preventScroll: true });
   fillOpen();
   return true;
 }
