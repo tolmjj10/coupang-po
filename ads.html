@@ -60,6 +60,7 @@
   .tog:hover { text-decoration: underline; }
   tr.open td { background: var(--sel); }
   tr.sold td { font-weight: 700; }
+  tr.nc td { color: var(--neg); }
   .ks button { font-size: 11.5px; padding: 3px 9px; }
   tr.sub td { font-size: 12px; }
   tr.sub td.name { padding-left: 38px; }
@@ -171,6 +172,7 @@ function groupKw(days) {
   return [...m.values()].map(g => (g.camps = g.cs.size, g));
 }
 
+const noClick = g => !g.clk && !g.qty && !g.rev;
 /* 캠페인 펼침: 지면 합계 + 키워드(고른 기준 내림차순, 같으면 광고매출 → 광고비 내림차순) */
 function detail(cid) {
   const ar = AREAS.map(name => ({ ...zero(), name })), m = new Map();
@@ -182,8 +184,9 @@ function detail(cid) {
       add(g, r, 2);
     }
   }
-  const k = KSORT[cid] || 'rev';
-  return { areas: ar.filter(a => a.imp || a.cost || a.rev).map(derive), words: [...m.values()].map(derive).sort((a, b) => b[k] - a[k] || b.rev - a.rev || b.cost - a.cost) };
+  const k = KSORT[cid] || 'rev', all = [...m.values()].map(derive);
+  return { areas: ar.filter(a => a.imp || a.cost || a.rev).map(derive), none: all.filter(noClick).sort((a, b) => b.imp - a.imp),
+    words: all.filter(w => !noClick(w)).sort((a, b) => b[k] - a[k] || b.rev - a.rev || b.cost - a.cost) };
 }
 function derive(g) {
   g.roas = g.cost ? g.rev / g.cost * 100 : (g.rev ? Infinity : 0);
@@ -206,7 +209,7 @@ function renderKpi(cur, prev) {
 function renderCharts(days, list) {
   const by = Object.fromEntries(days.map(d => [d, zero()]));
   for (const [d, r] of list) add(by[d], r, 3);
-  const man = v => v >= 1e8 ? (v / 1e8).toFixed(1) + '억' : v >= 1e4 ? n0(v / 1e4) + '만' : n0(v);
+  const man = v => v >= 1e8 ? (v / 1e8).toFixed(1) + '억' : v >= 1e4 ? (v / 1e4).toLocaleString('ko-KR', { maximumFractionDigits: 1 }) + '만' : n0(v);
   const defs = [['일별 광고비', g => g.cost, man, v => n0(v) + '원', 'bar'], ['일별 광고매출', g => g.rev, man, v => n0(v) + '원', 'bar'],
     ['일별 ROAS', g => g.cost ? g.rev / g.cost * 100 : 0, v => n0(v) + '%', v => n0(v) + '%', 'line']];
   $('charts').innerHTML = defs.map(d => `<div class="chart"><div class="t">${d[0]}</div><svg role="img" aria-label="${d[0]}"></svg><div class="tip"></div></div>`).join('');
@@ -269,17 +272,19 @@ function renderTable(gs) {
     if (!isCamp || !OPEN.has(g.key)) return '';
     const line = t => `<tr class="sub"><td class="s name" colspan="${head.length}">${t}</td></tr>`;
     if (curDays.some(d => !KW[d])) return line('키워드 불러오는 중');
-    const { areas, words } = detail(g.key), show = FULL.has(g.key) ? words : words.slice(0, 50);
+    const { areas, words, none } = detail(g.key), full = FULL.has(g.key), show = full ? words : words.slice(0, 50), showN = full ? none : none.slice(0, 20);
     const pick = line(`<span class="seg ks" role="group" aria-label="키워드 정렬">${Object.entries(KSORTS).map(([k, l]) => `<button type="button" data-ks="${k}" data-c="${esc(g.key)}" aria-pressed="${(KSORT[g.key] || 'rev') === k}">${l}</button>`).join('')}</span>`);
     const tr = (x, c) => `<tr class="sub ${c}">${head.map(h => cell(x, h)).join('')}</tr>`;
     return areas.map(a => tr({ ...a, name: a.name + ' 합계' }, 'area')).join('')
       + (words.length ? pick + show.map(w => tr(w, w.qty > 0 ? 'sold' : '')).join('') : line('이 기간에 클릭이나 전환이 발생한 검색 키워드가 없습니다.'))
-      + (words.length > show.length ? line(`<button type="button" class="link" data-full="${esc(g.key)}">키워드 ${n0(words.length)}개 모두 보기</button>`) : '');
+      + (words.length > show.length ? line(`<button type="button" class="link" data-full="${esc(g.key)}">키워드 ${n0(words.length)}개 모두 보기</button>`) : '')
+      + (none.length ? `<tr class="sub nc"><td class="s name" colspan="${head.length}">클릭 없는 키워드 ${n0(none.length)}개 · 하루 노출 20회 이상 · 노출순</td></tr>` + showN.map(w => tr(w, 'nc')).join('') : '')
+      + (none.length > showN.length ? line(`<button type="button" class="link" data-full="${esc(g.key)}">클릭 없는 키워드 ${n0(none.length)}개 모두 보기</button>`) : '');
   };
   const bold = ['camp', 'item', 'kw'].includes(S.view);   // 판매가 있는 캠페인·상품·키워드는 굵게
   const top = $('box').scrollTop;
   $('box').innerHTML = `<table><thead><tr>${head.map(h => `<th tabindex="0" data-k="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (S.desc ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (S.desc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>`
-    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${isCamp && OPEN.has(g.key) ? 'open ' : ''}${bold && g.qty > 0 ? 'sold' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
+    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${isCamp && OPEN.has(g.key) ? 'open ' : ''}${bold && g.qty > 0 ? 'sold' : ''}${S.view === 'kw' && noClick(g) ? 'nc' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
   $('box').scrollTop = top;
 }
 

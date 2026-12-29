@@ -4,12 +4,13 @@
   python scripts/refresh_ads.py            # 마지막 저장일 다음날~어제 수집 → 변환 → push (평일 1일치, 월요일 금~일 3일치)
   python scripts/refresh_ads.py --from 2026-12-01 --to 2026-12-28   # 기간 지정 수집
   python scripts/refresh_ads.py --build    # 이미 받은 result.json 파일로 변환만
-  옵션: --no-push
+  옵션: --no-push, --kw-only (키워드 보고서만 다시 수집)
 
 - 광고센터에서는 캠페인 전체로 받고, 여기서 오아/보아르만 남긴다. 다른 브랜드는 저장하지 않고 합계만 로그에 찍는다.
 - 전환은 1일 기준과 14일 기준을 모두 저장. 광고비는 VAT 별도.
 - data/ads/<YYYY-MM>.json     날짜별 [캠페인, 옵션ID, 지면, 노출, 클릭, 광고비, 주문1일, 매출1일, 주문14일, 매출14일, 판매수량1일, 판매수량14일]
 - data/ads/kw/<YYYY-MM-DD>.json  하루치 [캠페인, 키워드, 노출, 클릭, 광고비, 주문1일, 매출1일, 주문14일, 매출14일, 판매수량1일, 판매수량14일] (검색 영역)
+  클릭·주문이 있는 키워드 전부 + 클릭 없는 키워드는 하루 노출 KW_MIN_IMP 이상만. 원본(하루 60MB)은 변환 후 삭제
 """
 import argparse, datetime as dt, json, re, subprocess, sys, urllib.request, warnings
 from pathlib import Path
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / 'settlement_files' / 'ads'      # gitignore 대상 (원본 엑셀은 올리지 않음)
 OUT = ROOT / 'data' / 'ads'
 FETCH = ROOT / 'scripts' / 'fetch_ads.mjs'
+KW_MIN_IMP = 20                               # 클릭 없는 키워드 저장 기준 (캠페인·키워드별 하루 노출)
 MAX_DAYS = 31                                 # 광고센터 최장 한 달
 
 # settlement.html EXCLUDED_BRAND_KEYWORDS 와 같게 유지
@@ -31,6 +33,8 @@ EXCLUDED = ['뉴트리', '삼대오백', '매시브', '엠엑시브', 'mxssive',
 AREA = {'검색 영역': 0, '비검색 영역': 1}       # 그 밖(오디언스 플러스 등 외부 채널) = 2
 NUM = {'imp': '노출수', 'clk': '클릭수', 'cost': '광고비', 'o1': '총 주문수(1일)', 'r1': '총 전환매출액(1일)',
        'o14': '총 주문수(14일)', 'r14': '총 전환매출액(14일)', 'q1': '총 판매수량(1일)', 'q14': '총 판매수량(14일)'}
+
+COLS_USED = {'날짜', '캠페인 ID', '캠페인명', '광고집행 상품명', '광고집행 옵션ID', '광고 노출 지면', '키워드', *NUM.values()}
 
 
 def brand_of(camp, prod):
@@ -48,12 +52,12 @@ def brand_of(camp, prod):
 
 def read_report(path):
     p = Path(path)
+    use = lambda c: c in COLS_USED
     if p.suffix.lower() == '.xlsx':
-        d = pd.read_excel(p, dtype=str, keep_default_na=False)
+        d = pd.read_excel(p, dtype=str, keep_default_na=False, usecols=use)
     else:                                     # 10만 행 초과면 탭 구분 텍스트로 내려옴
-        d = pd.read_csv(p, sep='\t', dtype=str, keep_default_na=False, encoding='utf-8-sig')
-    need = ['날짜', '캠페인 ID', '캠페인명', '광고집행 상품명', '광고집행 옵션ID', '광고 노출 지면', *NUM.values()]
-    miss = [c for c in need if c not in d.columns]
+        d = pd.read_csv(p, sep='\t', dtype=str, keep_default_na=False, encoding='utf-8-sig', usecols=use)
+    miss = [c for c in COLS_USED - {'키워드'} if c not in d.columns]
     if miss:
         raise SystemExit(f'[err] {p.name}: 열 없음 {miss}')
     for k, c in NUM.items():
@@ -95,18 +99,38 @@ def margin_map():
         return {}
 
 
+def build_kw(res):
+    """키워드 보고서를 하루씩 변환 (메모리 절약). 변환이 끝난 원본은 지운다."""
+    for p in map(Path, res['files']['keyword']):
+        if not p.exists():
+            continue
+        kw = read_report(p)
+        if '키워드' not in kw.columns:
+            raise SystemExit('[err] 키워드 보고서에 키워드 열 없음')
+        kw = kw[(kw['brand'] != '') & (kw['area'] == 0)]
+        kw = kw.assign(word=kw['키워드'].str.strip())
+        kw = kw[~kw['word'].isin(['', '-'])]
+        for d, x in kw.groupby('day'):
+            w = x.groupby(['cid', 'word'], sort=True)[list(NUM)].sum()
+            hit = (w['clk'] > 0) | (w['o14'] > 0)
+            w = w[hit | (w['imp'] >= KW_MIN_IMP)]
+            dump(f'kw/{d}.json', [[k[0], k[1], *(int(round(v)) for v in t)] for k, t in zip(w.index, w.values)])
+            print(f'[키워드] {d} 클릭·주문 {int(hit.sum()):,}개 + 클릭 없음(노출 {KW_MIN_IMP}↑) {len(w) - int(hit.sum()):,}개', flush=True)
+        p.unlink()
+    days = pd.date_range(res['from'], res['to']).strftime('%Y-%m-%d')
+    miss = [d for d in days if not (OUT / 'kw' / f'{d}.json').exists()]
+    if miss:
+        raise SystemExit(f'[err] 키워드 데이터가 없는 날짜 {miss}')
+
+
 def build(res):
     days = pd.date_range(res['from'], res['to']).strftime('%Y-%m-%d').tolist()
-    item, kw = (pd.concat([read_report(p) for p in res['files'][k]], ignore_index=True) for k in ('vendorItem', 'keyword'))
-    if '키워드' not in kw.columns:
-        raise SystemExit('[err] 키워드 보고서에 키워드 열 없음')
+    item = pd.concat([read_report(p) for p in res['files']['vendorItem']], ignore_index=True)
     got = item.groupby('day')['cost'].sum()
     empty = [d for d in days if got.get(d, 0) <= 0]
     if empty:
         raise SystemExit(f'[err] 광고비가 없는 날짜 {empty} — 아직 집계 전으로 보고 저장하지 않음')
-    nokw = sorted(set(days) - set(kw['day']))
-    if nokw:
-        raise SystemExit(f'[err] 키워드 데이터가 없는 날짜 {nokw}')
+    build_kw(res)
     out = item[item['brand'] == '']
     if len(out):
         g = out[out['cost'] > 0].groupby('cname')['cost'].sum().sort_values(ascending=False)
@@ -114,9 +138,7 @@ def build(res):
         odd = [c for c in g.index if not any(k in c.lower() for k in EXCLUDED)]
         if odd:
             print('[제외-확인] 제외 키워드에 없는 캠페인:', odd[:20])
-    item, kw = item[item['brand'] != ''], kw[(kw['brand'] != '') & (kw['area'] == 0)]
-    kw = kw.assign(word=kw['키워드'].str.strip())
-    kw = kw[~kw['word'].isin(['', '-'])]
+    item = item[item['brand'] != '']
     mm, cols = margin_map(), list(NUM)
     ints = lambda t: [int(round(v)) for v in t]
     for ym in sorted({d[:7] for d in days}):
@@ -131,9 +153,6 @@ def build(res):
                 a['camps'][c] = [n, br]
             for o, p in x[['opt', 'prod']].drop_duplicates('opt').itertuples(index=False):
                 a['items'][o] = [p, *(mm.get(o) or (a['items'].get(o) or [''] * 5)[1:5])]
-            w = kw[kw['day'] == d].groupby(['cid', 'word'], sort=True)[cols].sum()
-            w = w[(w['clk'] > 0) | (w['o14'] > 0)]
-            dump(f'kw/{d}.json', [[k[0], k[1], *ints(v)] for k, v in zip(w.index, w.values)])
         for o in a['items']:                  # 마진테이블이 나중에 채워진 상품도 반영
             if o in mm:
                 a['items'][o][1:5] = mm[o]
@@ -168,6 +187,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--from', dest='frm'); ap.add_argument('--to')
     ap.add_argument('--build', action='store_true'); ap.add_argument('--no-push', action='store_true')
+    ap.add_argument('--kw-only', action='store_true')
     a = ap.parse_args()
     if not a.build:
         yday = dt.date.today() - dt.timedelta(days=1)
@@ -183,14 +203,15 @@ def main():
         frm = max(frm, to - dt.timedelta(days=MAX_DAYS - 1))
         WORK.joinpath('raw').mkdir(parents=True, exist_ok=True)
         (WORK / 'params.json').write_text(json.dumps(
-            {'from': str(frm), 'to': str(to), 'dest': (WORK / 'raw').as_posix()}), encoding='utf-8')
+            {'from': str(frm), 'to': str(to), 'dest': (WORK / 'raw').as_posix(),
+             'reports': ['keyword'] if a.kw_only else ['vendorItem', 'keyword']}), encoding='utf-8')
         (WORK / 'result.json').unlink(missing_ok=True)
         print(f'[수집] {frm} ~ {to}', flush=True)
         r = subprocess.run(f'ego-browser nodejs -e "await import(\'file:///{FETCH.as_posix()}\')"', shell=True)
         if r.returncode or not (WORK / 'result.json').exists():
             raise SystemExit(f'[err] 광고 보고서 수집 실패 (code={r.returncode}) — 다음 예약 시각에 다시 시도')
     res = json.loads((WORK / 'result.json').read_text(encoding='utf-8'))
-    build(res)
+    build_kw(res) if a.kw_only else build(res)
     if not a.no_push:
         git_push(f"광고 데이터 자동 갱신 ({res['to']})")
 

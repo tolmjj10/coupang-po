@@ -2,7 +2,7 @@
  * 쿠팡 광고센터 > 광고보고서 > 광고 보고서 > 매출 성장 광고 보고서 자동 생성·다운로드
  *   기간 설정(params) · 일별 · 캠페인 전체 선택
  *   ① 캠페인>광고그룹>상품          : 합계용 (노출·클릭·광고비 전부 포함)
- *   ② 캠페인>광고그룹>상품>키워드   : 키워드 분석용 (클릭 발생 키워드만)
+ *   ② 캠페인>광고그룹>상품>키워드   : 키워드 분석용 (클릭 없는 키워드 포함 — 하루 60MB라 하루씩 받는다)
  * 설정: settlement_files/ads/params.json {from,to,dest,reports:[...]}  ← scripts/refresh_ads.py 가 만든다
  * 결과: settlement_files/ads/result.json {files:{vendorItem:[경로],keyword:[경로]}}
  * 보고서 목록은 계정 공용이라, 방금 만든 보고서 ID 로만 완료 확인·다운로드한다.
@@ -143,7 +143,7 @@ async function createReport(kind, from, to) {
   await page.evaluate(want => {
     const i = document.querySelector(".panel-options input[type=checkbox]");
     if (i && i.checked !== want) i.click();
-  }, kind === "keyword");
+  }, false);
   await wait(500);
   await page.evaluate(() => [...document.querySelectorAll("button")].find(b => b.textContent.trim() === "보고서 만들기").click());
   await page.waitForFunction(() => !!window.__rep, undefined, { timeout: 60000 });
@@ -189,7 +189,7 @@ async function download(id, kind) {
   return out;
 }
 
-function chunks(size) {   // 키워드 보고서는 기간이 길면 다운로드 중 페이지가 멈춰서 7일씩 나눈다
+function chunks(size) {   // 키워드 보고서는 기간이 길면 다운로드 중 페이지가 멈춰서 하루씩 나눈다
   const out = [], day = 864e5, end = Date.parse(P.to), iso = t => new Date(t).toISOString().slice(0, 10);
   for (let s = Date.parse(P.from); s <= end; s += size * day) out.push([iso(s), iso(Math.min(end, s + (size - 1) * day))]);
   return out;
@@ -199,7 +199,7 @@ let code = 0;
 try {
   const files = { vendorItem: [], keyword: [], ...(P.have || {}) };
   for (const kind of P.reports || ["vendorItem", "keyword"]) {
-    for (const [from, to] of chunks(kind === "keyword" ? 7 : 31)) {
+    for (const [from, to] of chunks(kind === "keyword" ? 1 : 31)) {
       const id = await createReport(kind, from, to);
       await waitDone(id);
       files[kind].push(await download(id, kind));
