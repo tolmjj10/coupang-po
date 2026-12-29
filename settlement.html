@@ -12,16 +12,16 @@
 <style>
   * { box-sizing: border-box; }
   :root {
-    --bg: #fbfbfe; --surface: #ffffff;
-    --border: #ebe6df; --border-strong: #d9d1c8;
-    --text: #2a1a15; --text-hint: #7a706a;
-    --accent: #aa9791; --accent-dark: #8b756c; --accent-light: #f2ede9;
-    --neg: #b05858; --ok: #6e8a6a;
-    --deduct: #8c6aa8;      /* 상계 색 (뮤트 퍼플) */
-    --cpc: #8b756c;         /* 광고비 색 (어스브라운) */
-    --coupon: #c4875c;      /* 쿠폰 색 (테라코타) */
-    --sales: #6e8a6a;       /* 매출 색 (올리브) */
-    --profit: #556b7a;      /* 순수익 색 (스틸블루) */
+    --bg: #ffffff; --surface: #ffffff;
+    --border: #e9e9e7; --border-strong: #dfdfdc;
+    --text: #37352f; --text-hint: #73726e;
+    --accent: #37352f; --accent-dark: #37352f; --accent-light: #efefed;
+    --neg: #c4332f; --ok: #2f7a57;
+    --deduct: #37352f;      /* 상계 색 (뮤트 퍼플) */
+    --cpc: #37352f;         /* 광고비 색 (어스브라운) */
+    --coupon: #a8691a;      /* 쿠폰 색 (테라코타) */
+    --sales: #2f7a57;       /* 매출 색 (올리브) */
+    --profit: #2f6592;      /* 순수익 색 (스틸블루) */
   }
   html, body { height: 100%; margin: 0; padding: 0; }
   body {
@@ -49,53 +49,53 @@
   .drop {
     background: var(--surface);
     border: 1.5px dashed var(--border-strong);
-    border-radius: 14px;
+    border-radius: 0;
     padding: 36px 16px 14px;
     text-align: center;
     cursor: pointer;
     transition: border-color .15s, background .15s;
     position: relative;
   }
-  .drop:hover { border-color: var(--accent); background: #fdfbf9; }
+  .drop:hover { border-color: var(--accent); background: #ffffff; }
   .drop.dragover { border-color: var(--accent-dark); background: var(--accent-light); }
-  .drop.loaded { border-style: solid; border-color: var(--accent); background: #fdfbf9; }
+  .drop.loaded { border-style: solid; border-color: var(--accent); background: #ffffff; }
   .drop.cpc.loaded    { border-color: var(--cpc); }
   .drop.coupon.loaded { border-color: var(--coupon); }
   .drop-tag {
     position: absolute; top: 10px; left: 14px;
     font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em;
-    padding: 2px 8px; border-radius: 10px;
+    padding: 2px 8px; border-radius: 0;
     background: var(--accent-light); color: var(--accent-dark);
   }
-  .drop.cpc .drop-tag          { background: #e8e1dc; color: var(--cpc); }
-  .drop.coupon .drop-tag       { background: #f3e2d2; color: var(--coupon); }
-  .drop.sales .drop-tag        { background: #e0e8df; color: var(--sales); }
-  .drop.patotal .drop-tag      { background: #e1e4ec; color: #4a5a85; }
-  .drop.salesanalysis .drop-tag{ background: #ece1e8; color: #7a4f6a; }
+  .drop.cpc .drop-tag          { background: #e9e9e7; color: var(--cpc); }
+  .drop.coupon .drop-tag       { background: #faeade; color: var(--coupon); }
+  .drop.sales .drop-tag        { background: #e9f3ee; color: var(--sales); }
+  .drop.patotal .drop-tag      { background: #e7f0f7; color: #2f6592; }
+  .drop.salesanalysis .drop-tag{ background: #f9eaf2; color: #a8437a; }
   .drop.sales.loaded           { border-color: var(--sales); }
-  .drop.patotal.loaded         { border-color: #7284b0; }
-  .drop.salesanalysis.loaded   { border-color: #a07489; }
+  .drop.patotal.loaded         { border-color: #2f6592; }
+  .drop.salesanalysis.loaded   { border-color: #a8437a; }
   .drop-title { font-size: 12px; font-weight: 700; margin-top: 0; }
   .drop-hint  { font-size: 10px; color: var(--text-hint); margin-top: 4px; }
   .drop-path-inline { font-size: 10px; font-weight: 500; opacity: 0.7; letter-spacing: -0.01em; margin-left: 4px; }
   .drop-file  { font-size: 12px; font-weight: 600; color: var(--accent-dark); margin-top: 8px; word-break: break-all; }
   .drop-undo {
     position: absolute; top: 8px; right: 8px;
-    width: 20px; height: 20px; border-radius: 50%;
+    width: 20px; height: 20px; border-radius:0;
     background: var(--surface); border: 1px solid var(--border-strong);
     color: var(--text-hint); font-size: 14px; font-weight: 700; line-height: 1;
     cursor: pointer; display: none; align-items: center; justify-content: center;
     padding: 0;
   }
   .drop.loaded .drop-undo { display: flex; }
-  .drop-undo:hover { background: #fdebea; border-color: var(--neg); color: var(--neg); }
+  .drop-undo:hover { background: #fbe9e7; border-color: var(--neg); color: var(--neg); }
   input[type="file"] { display: none; }
 
   /* 결과 테이블 */
   .result-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 0;
     padding: 14px 18px;
   }
   .result-box#result { min-height: 0; }
@@ -109,7 +109,7 @@
   .result-head .btn-reload {
     margin-left: auto;
     font: 600 11.5px 'Pretendard',sans-serif; letter-spacing: -0.01em;
-    padding: 5px 11px; border-radius: 6px;
+    padding: 5px 11px; border-radius: 0;
     background: #fff; border: 1px solid var(--border-strong);
     color: var(--text-hint); cursor: pointer;
   }
@@ -120,7 +120,7 @@
     font-size: 13px; font-variant-numeric: tabular-nums;
   }
   table.cat th {
-    background: #faf7f3; font-weight: 700; font-size: 11.5px;
+    background: #f7f7f5; font-weight: 700; font-size: 11.5px;
     color: var(--text-hint); padding: 9px 12px;
     border-bottom: 1px solid var(--border);
     text-align: right; letter-spacing: 0.02em;
@@ -132,7 +132,7 @@
   }
   table.cat td.left { text-align: left; font-weight: 600; }
   table.cat tr.brand td.left { color: var(--cpc); font-weight: 700; }
-  table.cat tr.sum td { font-weight: 700; background: #fdfbf9; }
+  table.cat tr.sum td { font-weight: 700; background: #ffffff; }
   table.cat td.gmv    { color: var(--sales); font-weight: 600; }
   table.cat td.cpc    { color: var(--cpc); font-weight: 600; }
   table.cat td.coupon { color: var(--coupon); font-weight: 600; }
@@ -143,11 +143,11 @@
   table.cat td.total  { font-weight: 700; }
   table.cat .bar {
     display: inline-block; vertical-align: middle;
-    height: 6px; border-radius: 3px; background: var(--accent-light);
+    height: 6px; border-radius: 0; background: var(--accent-light);
     position: relative; width: 100px; margin-left: 8px;
   }
   table.cat .bar > span {
-    position: absolute; left: 0; top: 0; height: 100%; border-radius: 3px;
+    position: absolute; left: 0; top: 0; height: 100%; border-radius: 0;
     background: var(--cpc);
   }
 
@@ -166,7 +166,7 @@
   }
   table.sku th {
     position: sticky; top: 0; z-index: 1;
-    background: #faf7f3; font-weight: 700; font-size: 11px;
+    background: #f7f7f5; font-weight: 700; font-size: 11px;
     color: var(--text-hint); padding: 8px 10px;
     border-bottom: 1px solid var(--border);
     text-align: right; letter-spacing: 0.02em;
@@ -186,12 +186,12 @@
     padding: 6px 10px; text-align: left;
     cursor: pointer; user-select: none;
   }
-  table.sku tr.group td:hover { background: #e9e2db; }
+  table.sku tr.group td:hover { background: #e9e9e7; }
   table.sku tr.group .m { color: var(--text-hint); font-weight: 500; margin-left: 10px; }
   table.sku tr.group .caret { display: inline-block; width: 10px; margin-right: 4px; transition: transform .15s; }
   table.sku tr.group.collapsed .caret { transform: rotate(-90deg); }
   table.sku tr.subsum td {
-    font-weight: 700; background: #fdfbf9;
+    font-weight: 700; background: #ffffff;
     border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
   }
   table.sku td.cpc    { color: var(--cpc); }
@@ -201,7 +201,7 @@
 
   /* 정렬 가능 헤더 */
   table.cat th.sortable, table.sku th.sortable { cursor: pointer; user-select: none; }
-  table.cat th.sortable:hover, table.sku th.sortable:hover { color: var(--text); background: #f3ede4; }
+  table.cat th.sortable:hover, table.sku th.sortable:hover { color: var(--text); background: #efefed; }
   table.cat th .sort-arr, table.sku th .sort-arr {
     display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.35;
     transition: opacity .15s;
@@ -219,7 +219,7 @@
   }
   .chip {
     font: 600 11.5px 'Pretendard',sans-serif; letter-spacing: -0.01em;
-    padding: 5px 11px; border-radius: 999px;
+    padding: 5px 11px; border-radius: 0;
     background: #fff; border: 1px solid var(--border-strong);
     color: var(--text-hint); cursor: pointer;
     transition: background .12s, color .12s, border-color .12s;
@@ -235,7 +235,7 @@
   .search-wrap input {
     width: 100%; padding: 7px 32px 7px 32px;
     font: 500 12.5px 'Pretendard',sans-serif;
-    border: 1px solid var(--border-strong); border-radius: 8px;
+    border: 1px solid var(--border-strong); border-radius: 0;
     background: #fff; color: var(--text);
     outline: none; transition: border-color .12s;
   }
@@ -256,7 +256,7 @@
   .search-wrap input::-ms-reveal { display: none; width: 0; height: 0; }
   .btn-reset-data {
     font: 500 11px 'Pretendard',sans-serif;
-    padding: 4px 9px; border-radius: 6px;
+    padding: 4px 9px; border-radius: 0;
     background: #fff; border: 1px solid var(--border);
     color: var(--text-hint); cursor: pointer;
   }
@@ -267,8 +267,8 @@
     display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
   }
   .brand-card {
-    background: #fdfbf9; border: 1px solid var(--border);
-    border-radius: 10px; padding: 12px 14px;
+    background: #ffffff; border: 1px solid var(--border);
+    border-radius: 0; padding: 12px 14px;
     cursor: pointer; transition: border-color .12s, background .12s;
   }
   .brand-card:hover { border-color: var(--accent); }
@@ -293,7 +293,7 @@
   .returns-panel {
     margin-top: 14px; padding: 14px 18px;
     background: var(--surface);
-    border: 1px solid var(--border); border-radius: 14px;
+    border: 1px solid var(--border); border-radius: 0;
   }
   .returns-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; }
   .returns-head .title { font-size: 14px; font-weight: 700; }
@@ -304,7 +304,7 @@
     font-size: 12.5px; font-variant-numeric: tabular-nums;
   }
   table.returns th {
-    background: #faf7f3; font-weight: 700; font-size: 11px;
+    background: #f7f7f5; font-weight: 700; font-size: 11px;
     color: var(--text-hint); padding: 8px 10px;
     border-bottom: 1px solid var(--border);
     text-align: right; letter-spacing: 0.02em;
@@ -317,19 +317,19 @@
   table.returns td.left { text-align: left; }
   table.returns td.name { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
   table.returns td.neg { color: var(--neg); font-weight: 600; }
-  table.returns tr.subsum td { font-weight: 700; background: #fdfbf9; border-top: 1px solid var(--border-strong); }
+  table.returns tr.subsum td { font-weight: 700; background: #ffffff; border-top: 1px solid var(--border-strong); }
 
   /* 월별 탭 */
   .month-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 10px; }
   .month-bar .mtab {
     padding: 5px 10px; font-size: 12px; font-weight: 600; letter-spacing: -0.01em;
     background: var(--surface); color: var(--text-hint);
-    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 0; cursor: pointer;
     transition: all .12s;
   }
   .month-bar .mtab:hover { color: var(--text); border-color: var(--border-strong); }
   .month-bar .mtab.has-data { color: var(--text); }
-  .month-bar .mtab.has-data::after { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  .month-bar .mtab.has-data::after { content: ''; display: inline-block; width: 5px; height: 5px; border-radius:0;
     background: var(--profit); margin-left: 5px; vertical-align: middle; }
   .month-bar .mtab.active { background: var(--accent-dark); color: #fff; border-color: var(--accent-dark); }
   .month-bar .mtab.active.has-data::after { background: #fff; }
@@ -338,10 +338,10 @@
   .month-bar .batch-btn {
     padding: 5px 12px; font-size: 12px; font-weight: 700;
     background: var(--accent-light); color: var(--accent-dark);
-    border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border-strong); border-radius: 0; cursor: pointer;
   }
   .month-bar .batch-btn:hover { background: var(--accent); color: #fff; }
-  .month-bar .mtab.growth { margin-left: 6px; color: var(--deduct); border-color: #dccfe6; background: #faf7fc; }
+  .month-bar .mtab.growth { margin-left: 6px; color: var(--deduct); border-color: #dfdfdc; background: #f7f7f5; }
   .month-bar .mtab.growth:hover { border-color: var(--deduct); }
   .month-bar .mtab.growth.has-data::after { background: var(--deduct); }
   .month-bar .mtab.growth.active { background: var(--deduct); color: #fff; border-color: var(--deduct); }
@@ -353,7 +353,7 @@
   .year-toggle .ytab {
     padding: 5px 18px; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; font-family: inherit;
     background: var(--surface); color: var(--text-hint);
-    border: 1.5px solid var(--border-strong); border-radius: 9px; cursor: pointer; transition: all .12s;
+    border: 1.5px solid var(--border-strong); border-radius: 0; cursor: pointer; transition: all .12s;
   }
   .year-toggle .ytab:hover { color: var(--text); border-color: var(--accent); }
   .year-toggle .ytab.has-data { color: var(--text); }
@@ -361,7 +361,7 @@
 
   /* 성장장려금 구간 탭 (계약 구간표) */
   .growth-view {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 0;
     padding: 14px 18px 16px; margin-bottom: 12px;
   }
   .growth-view .gv-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
@@ -374,7 +374,7 @@
   .growth-view .gv-scroll { overflow-x: auto; }
   table.growth { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   table.growth th {
-    background: #faf7f3; font-weight: 700; font-size: 11px; color: var(--text-hint);
+    background: #f7f7f5; font-weight: 700; font-size: 11px; color: var(--text-hint);
     padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; vertical-align: bottom;
   }
   table.growth th small { display: block; font-weight: 500; font-size: 10px; opacity: .85; margin-top: 1px; }
@@ -383,7 +383,7 @@
   table.growth td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
   table.growth td.ref { color: var(--text-hint); }
   table.growth td.tier { color: var(--text); }
-  table.growth td.tier.hit { background: #f3ecf8; color: var(--deduct); font-weight: 800; box-shadow: inset 0 0 0 1px #dccfe6; }
+  table.growth td.tier.hit { background: #efefed; color: var(--deduct); font-weight: 800; box-shadow: inset 0 0 0 1px #dfdfdc; }
   table.growth td.ach, table.growth td.amt { color: var(--deduct); font-weight: 700; }
   table.growth .miss { color: var(--text-hint); font-weight: 600; }
   table.growth .gm-link {
@@ -392,15 +392,15 @@
   table.growth .gm-link:hover { color: var(--deduct); text-decoration: underline; }
   table.growth .gm-link .arr { font-size: 11px; color: var(--text-hint); margin-left: 3px; }
   .g-edge {
-    display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 10px; font-weight: 700; vertical-align: 1px;
-    background: #fbefe2; color: #b06a2c; cursor: help;
+    display: inline-block; padding: 0 5px; border-radius: 0; font-size: 10px; font-weight: 700; vertical-align: 1px;
+    background: #fbf3e2; color: #b5562a; cursor: help;
   }
 
   /* 월 화면: 성장장려금 구간 스트립 (상계처리 아래, 상계·순수익과 별개) */
   .growth-strip {
     display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
     background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--deduct);
-    border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
+    border-radius: 0; padding: 10px 14px; margin-bottom: 12px;
   }
   .growth-strip[hidden] { display: none; }
   .growth-strip .gs-title { font-size: 12px; font-weight: 700; color: var(--deduct); display: flex; flex-direction: column; gap: 1px; min-width: 150px; }
@@ -408,11 +408,11 @@
   .growth-strip .gs-tiers { display: flex; gap: 4px; }
   .growth-strip .gs-tier {
     display: flex; flex-direction: column; gap: 1px; padding: 5px 9px; min-width: 104px;
-    border-radius: 7px; background: #f6f2f9; border: 1px solid #ece4f2; text-align: right;
+    border-radius: 0; background: #f7f7f5; border: 1px solid #efefed; text-align: right;
   }
   .growth-strip .gs-tier .r { font-size: 10.5px; font-weight: 700; color: var(--deduct); }
   .growth-strip .gs-tier .v { font-size: 12.5px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-  .growth-strip .gs-tier.on { background: #ece2f4; border-color: #d9c8e6; }
+  .growth-strip .gs-tier.on { background: #efefed; border-color: #dfdfdc; }
   .growth-strip .gs-tier.cur { background: var(--deduct); border-color: var(--deduct); }
   .growth-strip .gs-tier.cur .r, .growth-strip .gs-tier.cur .v { color: #fff; }
   .growth-strip .gs-kpis { display: flex; gap: 22px; flex: 1; flex-wrap: wrap; }
@@ -424,13 +424,13 @@
   .growth-strip .gs-kpi b.muted { font-size: 12px; font-weight: 500; color: var(--text-hint); }
   .growth-strip .gs-more {
     padding: 5px 10px; font-size: 11.5px; font-weight: 600; font-family: inherit; cursor: pointer;
-    background: #faf7fc; color: var(--deduct); border: 1px solid #dccfe6; border-radius: 7px;
+    background: #f7f7f5; color: var(--deduct); border: 1px solid #dfdfdc; border-radius: 0;
   }
   .growth-strip .gs-more:hover { border-color: var(--deduct); }
 
   /* 상계처리 패널 */
   .deduct-panel {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 0;
     padding: 10px 14px; margin-bottom: 12px;
   }
   .deduct-panel .dp-head {
@@ -448,12 +448,12 @@
   .deduct-panel .dp-cell label small { font-weight: 500; color: var(--neg); margin-left: 3px; }
   .deduct-panel .dp-cell input {
     width: 100%; padding: 6px 8px; font-size: 13px; font-family: inherit;
-    border: 1px solid var(--border-strong); border-radius: 6px; background: #fdfbf9;
+    border: 1px solid var(--border-strong); border-radius: 0; background: #ffffff;
     text-align: right; letter-spacing: -0.01em;
   }
   .deduct-panel .dp-cell input:focus { outline: none; border-color: var(--accent); }
   .deduct-panel .dp-sum {
-    padding: 6px 12px; background: var(--accent-light); border-radius: 6px;
+    padding: 6px 12px; background: var(--accent-light); border-radius: 0;
     display: flex; flex-direction: column; gap: 2px; text-align: right;
   }
   .deduct-panel .dp-sum .lab { font-size: 10.5px; font-weight: 600; color: var(--accent-dark); }
@@ -473,6 +473,13 @@
   .deduct-panel .dp-final .dp-final-v.ok  { color: var(--profit); }
   .deduct-panel .dp-final .dp-final-v.neg { color: var(--neg); }
 
+/* 노션 스타일: 상자 대신 구분선, 장식 색 제거 */
+.drop.loaded { border-color: #dfdfdc !important; }
+.drop .drop-tag { background: #efefed !important; color: #5f5e5b !important; }
+.deduct-panel { border-width: 1px 0; padding: 12px 0; }
+.result-box, .returns-panel { border-width: 0; padding: 14px 0; }
+table.cat td.gmv, table.cat td.cpc, table.cat td.coupon, table.cat td.profit,
+table.sku td.gmv, table.sku td.cpc, table.sku td.coupon, table.sku td.profit { color: #37352f; }
 </style>
 </head>
 <body>
@@ -547,7 +554,7 @@
     </div>
     <div class="dp-grid">
       <div class="dp-cell"><label>성장장려금</label><input type="text" data-k="growth" inputmode="numeric" placeholder="0"></div>
-      <div class="dp-cell"><label>프리미엄 데이터 <small>(½ 적용된 값 · 고정)</small><small id="csvs-note" style="color:var(--neg); margin-left:4px; display:none;">· CSVS 포함</small></label><input type="text" data-k="premium" inputmode="numeric" placeholder="0" readonly title="deductions.json 기준 고정값 (UI 수정 불가)" style="background:#f5f5f5;cursor:not-allowed;"></div>
+      <div class="dp-cell"><label>프리미엄 데이터 <small>(½ 적용된 값 · 고정)</small><small id="csvs-note" style="color:var(--neg); margin-left:4px; display:none;">· CSVS 포함</small></label><input type="text" data-k="premium" inputmode="numeric" placeholder="0" readonly title="deductions.json 기준 고정값 (UI 수정 불가)" style="background:#f7f7f5;cursor:not-allowed;"></div>
       <div class="dp-cell"><label>DA <small>Display AD &amp; Rocket Insight</small></label><input type="text" data-k="da" inputmode="numeric" placeholder="0"></div>
       <div class="dp-cell"><label>쿠팡 체험단</label><input type="text" data-k="trial" inputmode="numeric" placeholder="0"></div>
       <div class="dp-cell"><label>어워즈패키지</label><input type="text" data-k="awards" inputmode="numeric" placeholder="0"></div>
@@ -2245,7 +2252,7 @@ function renderBrands(allEntries, hasSales) {
             return `<span class="b-k" style="padding-left:10px;">· CE (매출대비광고 ${pct})</span><span class="b-v" style="color:var(--text);font-weight:500;opacity:0.75;padding-right:12px;">(${fmtWon(a.ceCpc)})</span>`;
           })() : ''}
           <span class="b-k">쿠폰</span><span class="b-v coupon">-${fmtWon(a.cpn)}</span>
-          ${!showDeduct && (a.tr||0) > 0 ? `<span class="b-k">체험단</span><span class="b-v" style="color:#556b7a;font-weight:600;">-${fmtWon(a.tr)}</span>` : ''}
+          ${!showDeduct && (a.tr||0) > 0 ? `<span class="b-k">체험단</span><span class="b-v" style="color:#2f6592;font-weight:600;">-${fmtWon(a.tr)}</span>` : ''}
           ${!foldReturns && a.ret !== 0 ? `<span class="b-k">반출</span><span class="b-v" style="color:var(--neg);font-weight:600;">${fmtWon(a.ret)}</span>` : ''}
           ${!showDeduct && a.awd > 0 ? `<span class="b-k">어워즈</span><span class="b-v" style="color:var(--neg);font-weight:600;">-${fmtWon(a.awd)}</span>` : ''}
           ${showDeduct && a.deduct > 0 ? (() => {
@@ -2401,7 +2408,7 @@ function renderSkuTable(bySku) {
             ${hasSales ? `<td class="gmv">${fmtWon(d.gmv)}</td><td>${fmtWon(d.cogs)}</td>` : ''}
             <td class="cpc">${fmtWon(d.cpcVat)}</td>
             <td class="coupon">${fmtWon(d.coupon)}</td>
-            ${hasTrialSku ? `<td style="color:#556b7a;font-weight:600;">${d.trial ? fmtWon(d.trial) : '—'}</td>` : ''}
+            ${hasTrialSku ? `<td style="color:#2f6592;font-weight:600;">${d.trial ? fmtWon(d.trial) : '—'}</td>` : ''}
             ${hasSales ? `<td class="${profitCls}">${fmtWon(d.profit)}</td><td>${mPct}${mPct==='—'?'':'%'}</td>` : ''}
           </tr>`);
       }
@@ -2419,7 +2426,7 @@ function renderSkuTable(bySku) {
       ${hasSales ? `<td class="gmv">${fmtWon(TG)}</td><td>${fmtWon(TC)}</td>` : ''}
       <td class="cpc">${fmtWon(TCPC)}</td>
       <td class="coupon">${fmtWon(TCPN)}</td>
-      ${hasTrialSku ? `<td style="color:#556b7a;font-weight:700;">${fmtWon(TTR)}</td>` : ''}
+      ${hasTrialSku ? `<td style="color:#2f6592;font-weight:700;">${fmtWon(TTR)}</td>` : ''}
       ${hasSales ? `<td class="${TP<0?'profit neg':'profit'}">${fmtWon(TP)}</td><td>${totalMargin}${totalMargin==='—'?'':'%'}</td>` : ''}
     </tr>`;
 

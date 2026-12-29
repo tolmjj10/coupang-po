@@ -11,28 +11,28 @@
 <style>
   * { box-sizing: border-box; }
   :root {
-    --bg: #fbfbfe;
+    --bg: #ffffff;
     --card: #ffffff;
-    --surface-alt: #f5f3ef;
-    --border: #ebe6df;
-    --border-strong: #d9d1c8;
-    --text: #2a1a15;
-    --muted: #4d5a4c;
-    --hint: #7a706a;
-    --accent: #aa9791;
-    --accent-dark: #8b756c;
-    --accent-soft: #f2ede9;
-    --accent-softer: #f8f5f2;
-    --sage: #b1c0b2;
-    --sage-soft: #e6ece6;
-    --warm: #c9906e;
-    --warm-soft: #f5e6d9;
-    --plum: #a58098;
-    --plum-soft: #efe4ea;
-    --slate: #7a8a9a;
-    --slate-soft: #e2e7ec;
-    --gold: #b89968;
-    --gold-soft: #f5eddb;
+    --surface-alt: #f7f7f5;
+    --border: #e9e9e7;
+    --border-strong: #dfdfdc;
+    --text: #37352f;
+    --muted: #5f5e5b;
+    --hint: #73726e;
+    --accent: #37352f;
+    --accent-dark: #37352f;
+    --accent-soft: #efefed;
+    --accent-softer: #f7f7f5;
+    --sage: #a9cdbb;
+    --sage-soft: #e9f3ee;
+    --warm: #b5562a;
+    --warm-soft: #faeade;
+    --plum: #a8437a;
+    --plum-soft: #f9eaf2;
+    --slate: #2f6592;
+    --slate-soft: #e7f0f7;
+    --gold: #a8691a;
+    --gold-soft: #fbf3e2;
   }
   html, body {
     margin: 0; padding: 0; height: 100%;
@@ -59,7 +59,7 @@
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 0;
     padding: 10px 14px;
     margin-bottom: 12px;
   }
@@ -69,7 +69,7 @@
     border: 1px solid var(--border-strong);
     background: var(--card);
     color: var(--muted);
-    border-radius: 8px;
+    border-radius: 0;
     font-family: inherit;
     font-size: 12.5px;
     font-weight: 500;
@@ -91,7 +91,7 @@
     border: 1px solid var(--border-strong);
     background: var(--card);
     color: var(--muted);
-    border-radius: 8px;
+    border-radius: 0;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -105,7 +105,7 @@
     min-width: 20px; height: 18px; padding: 0 6px;
     background: rgba(255,255,255,0.28);
     color: inherit;
-    border-radius: 9px;
+    border-radius: 0;
     font-size: 11px; font-weight: 700;
   }
   .tab:not(.active) .count { background: var(--accent-soft); color: var(--accent-dark); }
@@ -115,7 +115,7 @@
     padding: 8px 12px;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 0;
     flex-wrap: wrap;
   }
   .month-bar-label {
@@ -138,7 +138,7 @@
   .table-wrap {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 0;
     overflow: auto;
     max-height: calc(100vh - 220px);
   }
@@ -197,7 +197,7 @@
   .plan-toggle {
     background: transparent; border: none; cursor: pointer;
     font-size: 12px; color: var(--muted); padding: 4px 8px;
-    margin-right: 6px; border-radius: 4px;
+    margin-right: 6px; border-radius: 0;
   }
   .plan-toggle:hover { background: var(--surface-alt); color: var(--text); }
   .exp-group.collapsed .plan-table-wrap,
@@ -206,7 +206,7 @@
   tr.group-header .plan-toggle {
     display: inline-block; vertical-align: middle;
     padding: 2px 8px; margin-right: 8px;
-    background: var(--card); border: 1px solid var(--border-strong); border-radius: 4px;
+    background: var(--card); border: 1px solid var(--border-strong); border-radius: 0;
     font-size: 12px; font-weight: 700; color: var(--text); cursor: pointer; line-height: 1;
   }
   tr.group-header .plan-toggle:hover { background: var(--accent-soft); border-color: var(--accent); }
@@ -231,7 +231,7 @@
   td.right { text-align: right; }
   td.left { text-align: left; }
   td.calc {
-    background: #fbf9f5;
+    background: #f7f7f5;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -268,7 +268,7 @@
     padding: 0 6px;
     border: 1px solid transparent;
     background: transparent;
-    border-radius: 5px;
+    border-radius: 0;
     font-family: inherit;
     font-size: 12.5px;
     color: var(--text);
@@ -280,7 +280,7 @@
   td input:focus, td select:focus {
     border-color: var(--accent);
     background: #fff;
-    box-shadow: 0 0 0 3px rgba(170,151,145,0.15);
+    box-shadow: 0 0 0 3px rgba(15,15,15,0.15);
   }
   td.right input { text-align: right; }
   td select { appearance: none; padding-right: 18px;
@@ -290,32 +290,32 @@
   }
 
   /* 유형별 색상: 프로모션(2번째) 컬럼에만 적용 */
-  tbody tr.row-골드박스 td:nth-child(2) { background: #efe4ea; color: #6a4a5a; font-weight: 600; }
-  tbody tr.row-타임특가 td:nth-child(2) { background: #e6ece6; color: #4a5748; font-weight: 600; }
-  tbody tr.row-기획전   td:nth-child(2) { background: #f5e6d9; color: #8a4a2a; font-weight: 600; }
-  tbody tr.row-즉시할인 td:nth-child(2) { background: #f5eddb; color: #7a5a1a; font-weight: 600; }
+  tbody tr.row-골드박스 td:nth-child(2) { background: #f9eaf2; color: #a8437a; font-weight: 600; }
+  tbody tr.row-타임특가 td:nth-child(2) { background: #e9f3ee; color: #2f7a57; font-weight: 600; }
+  tbody tr.row-기획전   td:nth-child(2) { background: #faeade; color: #b5562a; font-weight: 600; }
+  tbody tr.row-즉시할인 td:nth-child(2) { background: #fbf3e2; color: #a8691a; font-weight: 600; }
 
   .type-pill {
     display: inline-flex; align-items: center;
     padding: 2px 8px;
-    border-radius: 10px;
+    border-radius: 0;
     font-size: 11px; font-weight: 600;
   }
-  .type-골드박스 { background: var(--plum-soft); color: #6a4a5a; }
-  .type-타임특가 { background: var(--sage-soft); color: #4a5748; }
-  .type-기획전   { background: var(--warm-soft); color: #8a4a2a; }
-  .type-즉시할인 { background: var(--gold-soft); color: #7a5a1a; }
+  .type-골드박스 { background: var(--plum-soft); color: #a8437a; }
+  .type-타임특가 { background: var(--sage-soft); color: #2f7a57; }
+  .type-기획전   { background: var(--warm-soft); color: #b5562a; }
+  .type-즉시할인 { background: var(--gold-soft); color: #a8691a; }
 
   .row-del {
     width: 22px; height: 22px;
     border: 0; background: transparent;
     color: var(--hint);
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: 0;
     font-size: 13px;
     transition: background .12s ease, color .12s ease;
   }
-  .row-del:hover { background: #f5e8e3; color: #b04a3a; }
+  .row-del:hover { background: #fbe9e7; color: #c4332f; }
 
   .empty {
     padding: 60px 20px;
@@ -325,7 +325,7 @@
   }
   .empty .big { font-size: 15px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
 
-  .missing { color: #b89968; font-weight: 600; }
+  .missing { color: #a8691a; font-weight: 600; }
 
   /* 기획전·즉시할인 그룹 헤더 (같은 날짜 범위/기획전명끼리 묶음) */
   tbody tr.group-header td {
@@ -351,7 +351,7 @@
     padding: 1px 8px;
     background: var(--accent-soft);
     color: var(--accent-dark);
-    border-radius: 10px;
+    border-radius: 0;
     font-size: 11px;
     font-weight: 600;
   }
@@ -360,7 +360,7 @@
   td.price-cell { position: relative; padding: 4px 8px; }
   td.price-cell .price-delta {
     font-size: 10px;
-    color: #b04a3a;
+    color: #c4332f;
     font-weight: 700;
     line-height: 1.1;
     margin-bottom: 1px;
@@ -373,9 +373,9 @@
   }
 
   /* 판매율 색상 */
-  td.rate-good { background: #e6efe6 !important; color: #3a5a3a; }
-  td.rate-mid  { background: #f5eddb !important; color: #7a5a1a; }
-  td.rate-bad  { background: #fbe9e5 !important; color: #b04a3a; }
+  td.rate-good { background: #efefed !important; color: #2f7a57; }
+  td.rate-mid  { background: #fbf3e2 !important; color: #a8691a; }
+  td.rate-bad  { background: #fbe9e7 !important; color: #c4332f; }
 
   .icon-btn { width: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
@@ -383,7 +383,7 @@
   .exp-group {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 0;
     margin-bottom: 12px;
     overflow: hidden;
   }
@@ -397,7 +397,7 @@
     height: 30px;
     padding: 0 8px;
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: 0;
     font-family: inherit; font-size: 13px; font-weight: 600;
     background: #fff;
     color: var(--text);
@@ -406,8 +406,8 @@
   .exp-group-title.has-memo::after {
     content: '';
     position: absolute; top: -3px; right: -8px;
-    width: 7px; height: 7px; border-radius: 50%;
-    background: #8a5a2b; box-shadow: 0 0 0 1.5px #fffdf5;
+    width: 7px; height: 7px; border-radius:0;
+    background: #a8691a; box-shadow: 0 0 0 1.5px #ffffff;
     pointer-events: none;
   }
   .exp-ship {
@@ -419,7 +419,7 @@
     height: 28px;
     padding: 0 8px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: 0;
     font-family: inherit; font-size: 12.5px; font-weight: 600;
     background: #fff;
     color: var(--text);
@@ -431,7 +431,7 @@
   }
   .exp-group-total .label { font-size: 11px; color: var(--hint); font-weight: 500; margin-right: 6px; letter-spacing: 0.02em; }
   td.exp-name { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-  td.exp-name.missing { color: #b89968; }
+  td.exp-name.missing { color: #a8691a; }
 
   /* 기획전 뷰 */
   .plan-group-head { gap: 12px; flex-wrap: wrap; }
@@ -439,7 +439,7 @@
   .plan-range input[type="date"] {
     height: 30px; padding: 0 8px;
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: 0;
     font-family: inherit;
     font-size: 13px; font-weight: 600;
     background: #fff; color: var(--text);
@@ -449,7 +449,7 @@
   .plan-title-input {
     height: 30px; padding: 0 10px;
     border: 1px solid var(--border-strong);
-    border-radius: 6px;
+    border-radius: 0;
     font-family: inherit; font-size: 13px; font-weight: 600;
     background: #fff; color: var(--text);
     min-width: 200px; flex: 1;
@@ -461,12 +461,12 @@
   /* 기획전 그룹 전체 삭제 버튼 (헤더 오른쪽 끝) */
   .plan-del-group {
     background: transparent; border: 1px solid var(--border); color: var(--muted);
-    width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
+    width: 24px; height: 24px; border-radius: 0; cursor: pointer;
     font-size: 12px; line-height: 1; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
     margin-left: 8px;
   }
-  .plan-del-group:hover { background: #fef1ee; border-color: #b04a3a; color: #b04a3a; }
+  .plan-del-group:hover { background: #fdf3f2; border-color: #c4332f; color: #c4332f; }
   .exp-group table { width: 100%; border-collapse: collapse; }
   .exp-add-row {
     padding: 8px 14px;
@@ -483,7 +483,7 @@
     padding: 10px 14px;
     background: var(--card);
     border: 1px dashed var(--border-strong);
-    border-radius: 12px;
+    border-radius: 0;
     margin-bottom: 12px;
     font-size: 12.5px;
     color: var(--muted);
@@ -492,7 +492,7 @@
   /* ─────────── 달력 모달 ─────────── */
   .mask {
     position: fixed; inset: 0;
-    background: rgba(32,24,20,0.32);
+    background: rgba(15,15,15,0.32);
     display: none; align-items: center; justify-content: center;
     z-index: 100;
   }
@@ -501,8 +501,8 @@
     width: min(1100px, 95vw);
     max-height: 90vh;
     background: var(--card);
-    border-radius: 14px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.16);
+    border-radius: 0;
+    box-shadow: 0 20px 60px rgba(15,15,15,0.16);
     display: flex; flex-direction: column;
     overflow: hidden;
   }
@@ -518,7 +518,7 @@
     border: 1px solid var(--border-strong);
     background: var(--card);
     color: var(--muted);
-    border-radius: 7px;
+    border-radius: 0;
     cursor: pointer;
     font-size: 14px;
     display: inline-flex; align-items: center; justify-content: center;
@@ -544,8 +544,8 @@
     color: var(--hint);
     letter-spacing: 0.04em;
   }
-  .cal-dow.sun { color: #b04a3a; }
-  .cal-dow.sat { color: #5a6f8a; }
+  .cal-dow.sun { color: #c4332f; }
+  .cal-dow.sat { color: #2f6592; }
   .cal-cell {
     background: var(--card);
     padding: 6px;
@@ -555,23 +555,23 @@
     min-height: 100px;
   }
   .cal-cell.other-month { background: var(--surface-alt); color: var(--hint); }
-  .cal-cell.today .cal-date-num { color: #b04a3a; font-weight: 700; }
+  .cal-cell.today .cal-date-num { color: #c4332f; font-weight: 700; }
   .cal-date-num { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
-  .cal-date-num.sun { color: #b04a3a; }
-  .cal-date-num.sat { color: #5a6f8a; }
+  .cal-date-num.sun { color: #c4332f; }
+  .cal-date-num.sat { color: #2f6592; }
   .cal-entry {
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: 0;
     font-size: 10.5px;
     line-height: 1.35;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     cursor: default;
   }
-  .cal-entry.골드박스 { background: var(--plum-soft); color: #6a4a5a; }
-  .cal-entry.타임특가 { background: var(--sage-soft); color: #4a5748; }
-  .cal-entry.기획전   { background: var(--warm-soft); color: #8a4a2a; }
-  .cal-entry.즉시할인 { background: var(--gold-soft); color: #7a5a1a; }
-  .cal-entry.체험단   { background: var(--slate-soft); color: #3a4a5a; }
+  .cal-entry.골드박스 { background: var(--plum-soft); color: #a8437a; }
+  .cal-entry.타임특가 { background: var(--sage-soft); color: #2f7a57; }
+  .cal-entry.기획전   { background: var(--warm-soft); color: #b5562a; }
+  .cal-entry.즉시할인 { background: var(--gold-soft); color: #a8691a; }
+  .cal-entry.체험단   { background: var(--slate-soft); color: #5f5e5b; }
 
   .date-cell .date-stack { display: flex; flex-direction: column; gap: 3px; align-items: stretch; }
   .date-cell .date-range { display: flex; align-items: center; gap: 0; justify-content: center; }
@@ -604,19 +604,19 @@
 
   /* 골드박스·타임특가 14일 중복 경고 */
   td.sku-conflict input {
-    background: #fbe9e5;
-    border-color: #e8b8ae;
-    color: #b04a3a;
+    background: #fbe9e7;
+    border-color: #e8a9a4;
+    color: #c4332f;
     font-weight: 700;
   }
   td.sku-conflict input:focus {
-    border-color: #b04a3a;
-    box-shadow: 0 0 0 3px rgba(176,74,58,0.15);
+    border-color: #c4332f;
+    box-shadow: 0 0 0 3px rgba(196,51,47,0.15);
   }
   .conflict-tip {
     display: inline-block;
     margin-left: 4px;
-    color: #b04a3a;
+    color: #c4332f;
     font-size: 11px;
     font-weight: 700;
     cursor: help;
@@ -626,8 +626,8 @@
   .plan-group-head.has-memo { position: relative; }
   .plan-group-head.has-memo::after {
     content: ''; position: absolute; top: 6px; right: 6px;
-    width: 8px; height: 8px; border-radius: 50%;
-    background: #e5c76b; box-shadow: 0 0 0 2px #fffdf5;
+    width: 8px; height: 8px; border-radius:0;
+    background: #dfdfdc; box-shadow: 0 0 0 2px #ffffff;
     pointer-events: none;
   }
   /* SKU 셀 메모: 우클릭으로 팝오버 열기, 메모 있는 셀 우측 상단 노란 점 */
@@ -635,17 +635,17 @@
   td.sku-has-memo::after {
     content: '';
     position: absolute; top: 4px; right: 4px;
-    width: 6px; height: 6px; border-radius: 50%;
-    background: #b78900; box-shadow: 0 0 0 1.5px rgba(255,253,245,0.9);
+    width: 6px; height: 6px; border-radius:0;
+    background: #a8691a; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9);
     pointer-events: none;
   }
   #memoPopover {
     position: fixed;
     z-index: 1000;
-    background: #fffdf5;
-    border: 1px solid #e5c76b;
-    border-radius: 8px;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+    background: #ffffff;
+    border: 1px solid #dfdfdc;
+    border-radius: 0;
+    box-shadow: 0 6px 20px rgba(15,15,15,0.14);
     padding: 8px;
     width: 220px;
     display: none;
@@ -653,19 +653,23 @@
   #memoPopover.open { display: block; }
   #memoPopover textarea {
     width: 100%; min-height: 52px; resize: vertical;
-    border: 1px solid #e5c76b; border-radius: 5px;
+    border: 1px solid #dfdfdc; border-radius: 0;
     padding: 5px 7px;
     font: 12.5px 'Pretendard', inherit;
     background: white; box-sizing: border-box;
   }
-  #memoPopover textarea:focus { outline: none; border-color: #b78900; box-shadow: 0 0 0 3px rgba(229,199,107,0.25); }
+  #memoPopover textarea:focus { outline: none; border-color: #a8691a; box-shadow: 0 0 0 3px rgba(15,15,15,0.25); }
   #memoPopover .memo-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
   #memoPopover .memo-actions button {
-    padding: 4px 10px; font-size: 12px; border-radius: 6px; cursor: pointer;
-    border: 1px solid #d1d5db; background: white; color: var(--text); font-family: inherit;
+    padding: 4px 10px; font-size: 12px; border-radius: 0; cursor: pointer;
+    border: 1px solid #dfdfdc; background: white; color: var(--text); font-family: inherit;
   }
-  #memoPopover .memo-actions button.primary { background: #b78900; border-color: #b78900; color: white; }
-  #memoPopover .memo-actions button.danger { color: #a4423b; border-color: #f0b6b1; }
+  #memoPopover .memo-actions button.primary { background: #a8691a; border-color: #a8691a; color: white; }
+  #memoPopover .memo-actions button.danger { color: #c4332f; border-color: #e8a9a4; }
+/* 노션 스타일: 상자 대신 구분선, 장식 색 제거 */
+.toolbar { border: 0; border-bottom: 1px solid #e9e9e7; padding: 0 0 12px; box-shadow: none; }
+.month-bar { border: 0; padding: 0; }
+.table-wrap { border-width: 1px 0; }
 </style>
 </head>
 <body>
@@ -1361,7 +1365,7 @@ function renderExperience() {
     : Object.keys(groups).sort((a,b) => sortDir === 'asc' ? a.localeCompare(b) : b.localeCompare(a));
   let html = '';
   if (dateKeys.length === 0) {
-    html = `<div class="empty" style="background:var(--card);border:1px solid var(--border);border-radius:12px;">
+    html = `<div class="empty" style="background:var(--card);border:1px solid var(--border);border-radius:0;">
       <div class="big">등록된 체험단이 없습니다</div>
       <div>상단 [＋ 프로모션 추가] 버튼으로 새 날짜 그룹을 만드세요</div>
     </div>`;
@@ -1450,7 +1454,7 @@ function renderPlan() {
   });
   let html = '';
   if (sortedGroups.length === 0) {
-    html = `<div class="empty" style="background:var(--card);border:1px solid var(--border);border-radius:12px;">
+    html = `<div class="empty" style="background:var(--card);border:1px solid var(--border);border-radius:0;">
       <div class="big">등록된 기획전이 없습니다</div>
       <div>상단 [＋ 프로모션 추가] 버튼으로 시작하세요</div>
     </div>`;

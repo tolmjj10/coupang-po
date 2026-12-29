@@ -15,11 +15,11 @@
 <style>
   * { box-sizing: border-box; }
   :root {
-    --bg: #fbfbfe; --surface: #ffffff;
-    --border: #ebe6df; --border-strong: #d9d1c8;
-    --text: #2a1a15; --text-hint: #7a706a;
-    --accent: #aa9791; --accent-dark: #8b756c; --accent-light: #f2ede9;
-    --neg: #b05858; --ok: #6e8a6a;
+    --bg: #ffffff; --surface: #ffffff;
+    --border: #e9e9e7; --border-strong: #dfdfdc;
+    --text: #37352f; --text-hint: #73726e;
+    --accent: #37352f; --accent-dark: #37352f; --accent-light: #efefed;
+    --neg: #c4332f; --ok: #2f7a57;
   }
   html, body { height: 100%; margin: 0; padding: 0; }
   body {
@@ -38,37 +38,37 @@
   .drop {
     background: var(--surface);
     border: 1.5px dashed var(--border-strong);
-    border-radius: 14px;
+    border-radius: 0;
     padding: 22px 16px 14px;
     text-align: center;
     cursor: pointer;
     transition: border-color .15s, background .15s;
     position: relative;
   }
-  .drop:hover { border-color: var(--accent); background: #fdfbf9; }
+  .drop:hover { border-color: var(--accent); background: #ffffff; }
   .drop.dragover { border-color: var(--accent-dark); background: var(--accent-light); }
-  .drop.loaded { border-style: solid; border-color: var(--accent); background: #fdfbf9; }
+  .drop.loaded { border-style: solid; border-color: var(--accent); background: #ffffff; }
   .drop-tag {
     position: absolute; top: 10px; left: 14px;
     font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em;
-    padding: 2px 8px; border-radius: 10px;
-    background: #ece1e8; color: #7a4f6a;
+    padding: 2px 8px; border-radius: 0;
+    background: #f9eaf2; color: #a8437a;
   }
-  .drop.loaded { border-color: #a07489; }
+  .drop.loaded { border-color: #a8437a; }
   .drop-title { font-size: 12px; font-weight: 700; margin-top: 0; }
   .drop-hint  { font-size: 10px; color: var(--text-hint); margin-top: 4px; }
   .drop-path-inline { font-size: 10px; font-weight: 500; opacity: 0.7; letter-spacing: -0.01em; margin-left: 4px; }
   #ppm-hint b { color: var(--accent-dark); font-weight: 700; margin-right: 3px; }
   .drop-undo {
     position: absolute; top: 8px; right: 8px;
-    width: 20px; height: 20px; border-radius: 50%;
+    width: 20px; height: 20px; border-radius:0;
     background: var(--surface); border: 1px solid var(--border-strong);
     color: var(--text-hint); font-size: 14px; font-weight: 700; line-height: 1;
     cursor: pointer; display: none; align-items: center; justify-content: center;
     padding: 0;
   }
   .drop.loaded .drop-undo { display: flex; }
-  .drop-undo:hover { background: #fdebea; border-color: var(--neg); color: var(--neg); }
+  .drop-undo:hover { background: #fbe9e7; border-color: var(--neg); color: var(--neg); }
   input[type="file"] { display: none; }
 
   /* 월 탭 */
@@ -77,12 +77,12 @@
   .month-bar .mtab {
     background: var(--surface); border: 1px solid var(--border);
     color: var(--text-hint); font-size: 12px; font-weight: 600;
-    padding: 5px 11px; border-radius: 7px; cursor: pointer;
+    padding: 5px 11px; border-radius: 0; cursor: pointer;
     transition: background .12s, color .12s, border-color .12s;
   }
   .month-bar .mtab:hover { color: var(--text); border-color: var(--border-strong); }
   .month-bar .mtab.has-data { color: var(--text); }
-  .month-bar .mtab.has-data::after { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+  .month-bar .mtab.has-data::after { content: ''; display: inline-block; width: 5px; height: 5px; border-radius:0;
     background: var(--accent-dark); margin-left: 5px; vertical-align: 2px; }
   .month-bar .mtab.active { background: var(--accent-dark); color: #fff; border-color: var(--accent-dark); }
   .month-bar .mtab.active.has-data::after { background: #fff; }
@@ -91,10 +91,10 @@
   /* 서브 탭 */
   .sub-tabs {
     display: inline-flex; background: var(--surface); border: 1px solid var(--border);
-    border-radius: 10px; padding: 3px; user-select: none;
+    border-radius: 0; padding: 3px; user-select: none;
   }
   .sub-tab {
-    font-size: 12.5px; font-weight: 600; padding: 7px 18px; border-radius: 7px;
+    font-size: 12.5px; font-weight: 600; padding: 7px 18px; border-radius: 0;
     cursor: pointer; color: var(--text-hint); transition: background .12s, color .12s;
   }
   .sub-tab:hover { color: var(--text); }
@@ -104,7 +104,7 @@
   .result-box {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 0;
     padding: 0;
     overflow: auto;
     max-height: calc(100vh - 250px);
@@ -123,32 +123,32 @@
     font-variant-numeric: tabular-nums;
   }
   table.ppm th, table.ppm td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; }
-  table.ppm th { background: #faf7f4; color: var(--text-hint); font-weight: 600; position: sticky; top: 0; z-index: 2; }
+  table.ppm th { background: #f7f7f5; color: var(--text-hint); font-weight: 600; position: sticky; top: 0; z-index: 2; }
   table.ppm th.left, table.ppm td.left { text-align: left; }
   table.ppm th.center, table.ppm td.center { text-align: center; }
   /* 컬럼 그룹 틴트 (은은한 구분) */
-  table.ppm th.g-unit,  table.ppm td.g-unit  { background: #fbf7f1; }
-  table.ppm th.g-rate,  table.ppm td.g-rate  { background: #f6f3ee; }
-  table.ppm th.g-total, table.ppm td.g-total { background: #f1f4f8; }
-  table.ppm th.g-start, table.ppm td.g-start { border-left: 1px solid #e3ddd2; }
-  table.ppm tbody tr:hover td { background: #fdfbf9; }
+  table.ppm th.g-unit,  table.ppm td.g-unit  { background: #f7f7f5; }
+  table.ppm th.g-rate,  table.ppm td.g-rate  { background: #f7f7f5; }
+  table.ppm th.g-total, table.ppm td.g-total { background: #f7f7f5; }
+  table.ppm th.g-start, table.ppm td.g-start { border-left: 1px solid #dfdfdc; }
+  table.ppm tbody tr:hover td { background: #ffffff; }
   table.ppm td.name { max-width: 380px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  table.ppm tbody tr:hover { background: #fdfbf9; }
+  table.ppm tbody tr:hover { background: #ffffff; }
   table.ppm tfoot td {
-    font-size: 13.5px; font-weight: 700; background: #faf7f4; border-top: 2px solid var(--border-strong);
+    font-size: 13.5px; font-weight: 700; background: #f7f7f5; border-top: 2px solid var(--border-strong);
     position: sticky; z-index: 3;
   }
-  table.ppm tfoot tr:nth-child(1) td { bottom: 62px; box-shadow: 0 -2px 6px rgba(0,0,0,0.04); }
+  table.ppm tfoot tr:nth-child(1) td { bottom: 62px; box-shadow: 0 -2px 6px rgba(15,15,15,0.04); }
   table.ppm tfoot tr.sub td {
     font-size: 12px; font-weight: 500; color: var(--text-hint);
-    background: #fcfaf7; border-top: 1px solid var(--border);
+    background: #ffffff; border-top: 1px solid var(--border);
   }
   table.ppm tfoot tr.sub:nth-child(2) td { bottom: 31px; }
-  table.ppm tfoot tr.sub:nth-child(3) td { bottom: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+  table.ppm tfoot tr.sub:nth-child(3) td { bottom: 0; box-shadow: 0 2px 6px rgba(15,15,15,0.04); }
   table.ppm tfoot tr.sub td.left { padding-left: 24px; }
-  table.ppm .cat-group td.left { font-weight: 700; color: var(--accent-dark); background: #f7f2ec; }
+  table.ppm .cat-group td.left { font-weight: 700; color: var(--accent-dark); background: #f7f7f5; }
   table.ppm th.sortable { cursor: pointer; user-select: none; }
-  table.ppm th.sortable:hover { color: var(--text); background: #f3ede4; }
+  table.ppm th.sortable:hover { color: var(--text); background: #efefed; }
   table.ppm th .arr { display: inline-block; margin-left: 4px; font-size: 10px; opacity: 0.35; }
   table.ppm th.sorted .arr { opacity: 1; color: var(--accent-dark); }
   table.ppm td.cat-cell { color: var(--accent-dark); font-weight: 600; }
@@ -157,7 +157,7 @@
   .batch-btn {
     padding: 5px 12px; font-size: 12px; font-weight: 700;
     background: var(--accent-light); color: var(--accent-dark);
-    border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border-strong); border-radius: 0; cursor: pointer;
   }
   .batch-btn:hover { background: var(--accent); color: #fff; }
   .ppm-head {
@@ -168,6 +168,10 @@
   .ppm-head .lhs { font-size: 13px; font-weight: 700; }
   .ppm-head .rhs { font-size: 11.5px; color: var(--text-hint); }
   .ppm-head .cnt { color: var(--accent-dark); font-weight: 700; }
+/* 노션 스타일: 상자 대신 구분선, 장식 색 제거 */
+.drop.loaded { border-color: #dfdfdc !important; }
+.drop .drop-tag { background: #efefed !important; color: #5f5e5b !important; }
+.result-box { border-width: 1px 0; }
 </style>
 </head>
 <body>
@@ -198,14 +202,14 @@
     </div>
     <div style="display:flex; gap:6px;">
       <select id="ppm-cat-filter"
-        style="padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff; color:var(--text); cursor:pointer;">
+        style="padding:6px 10px; border:1px solid var(--border); border-radius:0; font-size:12.5px; background:#fff; color:var(--text); cursor:pointer;">
         <option value="">전체 카테고리</option>
       </select>
       <input id="ppm-search" type="search" placeholder="SKU / 상품명 / 브랜드 검색"
-        style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; background:#fff;" />
+        style="min-width:260px; padding:6px 10px; border:1px solid var(--border); border-radius:0; font-size:12.5px; background:#fff;" />
       <input id="ppm-batch-input" type="file" accept=".csv" multiple webkitdirectory directory style="display:none">
       <button id="ppm-download" type="button" title="현재 테이블 엑셀 다운로드"
-        style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
+        style="display:flex; align-items:center; justify-content:center; width:34px; height:34px; border:1px solid var(--border); border-radius:0; background:#fff; color:var(--text-hint); cursor:pointer; padding:0;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="7 10 12 15 17 10"/>
