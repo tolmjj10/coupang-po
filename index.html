@@ -108,6 +108,19 @@
   .nav-group.subbar-open .nav-caret { transform: rotate(180deg); }
 
   .nav-group { position: relative; }
+  /* 노션 스타일 — 상단 메뉴·서브바에만 적용 (홈 화면은 기존 팔레트 유지) */
+  .topbar, .subbar {
+    --border: #e9e9e7; --border-strong: #dfdfdc; --text: #37352f; --text-hint: #73726e;
+    --accent: #37352f; --accent-dark: #37352f; --accent-light: #efefed;
+    background: #fff;
+  }
+  .topbar :is(.brand, .logo, .nav-item, .changelog-btn), .subbar .sub-item { border-radius: 0; }
+  .topbar > .nav-item.active::after, .topbar > .nav-group.active-group .nav-trigger::after { border-radius: 0; }
+  .topbar .nav-item, .subbar .sub-item { transition: background .12s ease; }
+  .topbar .nav-item:hover, .subbar .sub-item:hover { background: #f7f7f5; color: var(--text); font-weight: 600; }
+  .topbar .nav-item.active { color: var(--text); }
+  .subbar .sub-item.active { background: var(--accent-light); color: var(--text); font-weight: 600; }
+
   /* 하위 항목은 숨겨서 데이터 소스로만 사용 (서브바가 대신 렌더) */
   .nav-dropdown { display: none; }
 
@@ -116,7 +129,7 @@
     display: none;
     align-items: center;
     gap: 4px;
-    background: transparent;
+    background: #fff;
     border-bottom: 1px solid var(--border);
     padding: 6px 20px;
     position: relative;

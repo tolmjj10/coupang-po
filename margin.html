@@ -10,29 +10,14 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
   :root{
-    /* Warm earth palette — chocolate text, sage muted, warm taupe accent */
-    --bg:#fbfbfe;
-    --surface:#ffffff;
-    --surface-alt:#f5f3ef;
-    --hairline:#ebe6df;
-    --hairline-strong:#d9d1c8;
-    --text:#2a1a15;
-    --muted:#4d5a4c;
-    --hint:#7a706a;
-    --accent:#aa9791;
-    --accent-dark:#8b756c;
-    --accent-soft:#f2ede9;
-    --accent-softer:#f8f5f2;
-    --tint:#c9bdb4;
-    --sage:#b1c0b2;
-    --sage-soft:#e6ece6;
-    --up:#b04a3a;
-    --down:#5a6f8a;
-    --ok:#6f7c6d;
-    --warn:#b89968;
-    --shadow-xs:0 1px 2px rgba(76,52,46,0.05);
-    --shadow-sm:0 2px 6px rgba(76,52,46,0.06);
-    --shadow-md:0 6px 20px rgba(76,52,46,0.08);
+    /* 노션 스타일: 흰 바탕 + 먹색, 색은 증감·단종·오류처럼 의미가 있는 곳에만 */
+    --bg:#ffffff; --surface:#ffffff; --surface-alt:#f7f7f5;
+    --hairline:#e9e9e7; --hairline-strong:#dfdfdc;
+    --text:#37352f; --muted:#5f5e5b; --hint:#73726e;
+    --accent:#37352f; --accent-dark:#37352f; --accent-soft:#efefed; --accent-softer:#f7f7f5;
+    --tint:#dfdfdc; --sage:#dfdfdc; --sage-soft:#efefed;
+    --up:#c4332f; --down:#2f6592; --ok:#2f7a57; --warn:#a8691a;
+    --shadow-xs:none; --shadow-sm:none; --shadow-md:0 6px 20px rgba(15,15,15,0.12);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;background:var(--bg);color:var(--text);
@@ -44,7 +29,7 @@
 
   /* Category sidebar — 폭 애니메이션 제거(테이블 리플로우 비용이 커 렉 발생) */
   .side{
-    width:210px;flex-shrink:0;background:var(--surface);
+    width:210px;flex-shrink:0;background:var(--surface-alt);
     border-right:1px solid var(--hairline);
     padding:18px 12px;display:flex;flex-direction:column;overflow-y:auto;
     position:relative;
@@ -54,7 +39,7 @@
   }
   .side-toggle{
     position:fixed;top:64px;left:198px;
-    width:22px;height:22px;border-radius:50%;
+    width:22px;height:22px;border-radius:0;
     background:var(--surface);border:1px solid var(--hairline-strong);
     display:flex;align-items:center;justify-content:center;
     color:var(--muted);cursor:pointer;font-size:12px;line-height:1;
@@ -71,18 +56,18 @@
   }
   .side-item{
     display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:9px 12px;margin-bottom:2px;border-radius:9px;
+    padding:9px 12px;margin-bottom:2px;border-radius:0;
     font-size:13px;font-weight:500;color:var(--muted);
     cursor:pointer;user-select:none;
     transition:background .12s ease,color .12s ease;
   }
-  .side-item:hover{background:var(--surface-alt);color:var(--text);}
+  .side-item:hover{background:var(--accent-soft);color:var(--text);}
   .side-item.active{
-    background:var(--accent-soft);color:var(--accent-dark);font-weight:600;
+    background:#e6e6e3;color:var(--accent-dark);font-weight:600;
   }
   .side-item .count{
     font-size:11px;font-weight:600;color:var(--hint);
-    background:var(--surface-alt);padding:2px 8px;border-radius:100px;min-width:26px;text-align:center;
+    background:var(--surface-alt);padding:2px 8px;border-radius:0;min-width:26px;text-align:center;
   }
   .side-item.active .count{
     background:#fff;color:var(--accent-dark);
@@ -104,14 +89,12 @@
   /* Toolbar card */
   .toolbar{
     display:flex;align-items:center;gap:8px;flex-wrap:wrap;
-    background:var(--surface);border-radius:14px;padding:10px 14px;
-    box-shadow:var(--shadow-xs);margin-bottom:14px;
-    border:1px solid var(--hairline);
+    padding:0 0 12px;margin-bottom:0;
   }
   .actions{display:flex;gap:6px;}
   .btn{
     font:500 13px 'Pretendard',sans-serif;letter-spacing:-0.01em;
-    padding:8px 14px;border-radius:9px;border:1px solid var(--hairline-strong);
+    padding:8px 14px;border-radius:0;border:1px solid var(--hairline-strong);
     background:var(--surface);color:var(--text);cursor:pointer;
     transition:background .15s ease,border-color .15s ease,transform .05s;
     display:inline-flex;align-items:center;gap:6px;
@@ -120,17 +103,17 @@
   .btn:active{transform:scale(0.98);}
   .btn:disabled{opacity:0.35;cursor:default;background:transparent;border-color:transparent;}
   .btn:disabled:hover{background:transparent;border-color:transparent;}
-  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 1px 2px rgba(139,117,108,0.28);}
-  .btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark);}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .btn.primary:hover{background:#1f1e1b;border-color:#1f1e1b;}
   .btn.ghost{background:transparent;border-color:transparent;color:var(--muted);padding:6px 10px;}
   .btn.ghost:hover{background:var(--accent-soft);color:var(--accent-dark);}
-  .btn.danger:hover{background:#f5e8e3;border-color:#e5d0c6;color:var(--up);}
+  .btn.danger:hover{background:#fbe9e7;border-color:#efc9c5;color:var(--up);}
   .divider{width:1px;height:22px;background:var(--hairline);margin:0 4px;}
 
   .search{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
   .search input, .search select{
     font:13px 'Pretendard',sans-serif;padding:8px 12px;
-    border:1px solid var(--hairline-strong);border-radius:9px;
+    border:1px solid var(--hairline-strong);border-radius:0;
     background:var(--surface);color:var(--text);outline:none;
     min-width:130px;transition:border-color .15s,box-shadow .15s;
   }
@@ -142,9 +125,9 @@
 
   /* Table card */
   .table-wrap{
-    background:var(--surface);border-radius:14px;overflow:auto;
+    background:var(--surface);border-radius:0;overflow:auto;
     flex:1;min-height:0;
-    box-shadow:var(--shadow-xs);border:1px solid var(--hairline);
+    border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);
   }
   table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px;white-space:nowrap;table-layout:fixed;}
   thead th{
@@ -163,7 +146,7 @@
   }
   th .resize::after{
     content:'';position:absolute;top:22%;bottom:22%;right:2px;width:2px;
-    border-radius:2px;background:transparent;transition:background .12s ease;
+    border-radius:0;background:transparent;transition:background .12s ease;
   }
   th:hover .resize::after{background:var(--hairline-strong);}
   th .resize:hover::after,th .resize.dragging::after{background:var(--accent);}
@@ -177,7 +160,7 @@
   tbody tr:hover td{background:var(--accent-softer);}
   tbody tr:last-child td{border-bottom:none;}
   tbody tr.new-row td{background:var(--accent-soft);}
-  tbody tr.new-row:hover td{background:#ebe0d8;}
+  tbody tr.new-row:hover td{background:#e6e6e3;}
 
   /* Editable cell */
   /* VIID/PID 펼침·접힘 */
@@ -204,13 +187,13 @@
     content:'';
     display:block;
     width:1px; height:60%;
-    background: var(--hairline-strong, #c9c0b5);
-    border-radius: 1px;
+    background: var(--hairline-strong, #dfdfdc);
+    border-radius:0;
   }
   /* 바디에선 아무것도 안 보이게 (클릭 영역만 유지) */
   #tbl td.col-vp-toggle .vp-toggle-handle::before { content: none; }
 
-  .editable{cursor:text;border-radius:6px;margin:2px;padding:7px 8px !important;min-height:28px !important;transition:background .12s;}
+  .editable{cursor:text;border-radius:0;margin:2px;padding:7px 8px !important;min-height:28px !important;transition:background .12s;}
   .editable:hover{background:var(--accent-soft);}
   .editable[contenteditable="true"]{
     background:#fff !important;
@@ -222,6 +205,7 @@
   .calc{color:var(--text);font-weight:500;background:var(--surface-alt);}
 
   /* Semantic colors */
+  input[type=checkbox]{accent-color:var(--accent);}
   .pct{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;}
   .up{color:var(--up);font-weight:600;font-variant-numeric:tabular-nums;}
   .down{color:var(--down);font-weight:600;font-variant-numeric:tabular-nums;}
@@ -239,22 +223,22 @@
   /* Pill/tag styles for status */
   .status-pill{
     display:inline-flex;align-items:center;gap:5px;
-    padding:3px 9px;border-radius:100px;
+    padding:3px 9px;border-radius:0;
     font-size:10.5px;font-weight:600;letter-spacing:-0.01em;
     background:var(--tint);color:var(--muted);
   }
-  .cell.sku-alert{background:var(--accent-soft);color:var(--accent-dark);font-weight:600;border-radius:4px;}
-  .status-pill.sell{background:var(--sage-soft);color:#4a5748;}
-  .status-pill.stop{background:#f2e5df;color:#8a3a2e;}
+  .cell.sku-alert{background:var(--accent-soft);color:var(--accent-dark);font-weight:600;border-radius:0;}
+  .status-pill.sell{background:var(--sage-soft);color:var(--muted);}
+  .status-pill.stop{background:#fbe9e7;color:var(--up);}
 
   /* Row actions */
   .row-actions{display:flex;gap:2px;justify-content:center;}
   .row-actions .btn{
-    padding:6px 8px;font-size:12px;border-radius:8px;
+    padding:6px 8px;font-size:12px;border-radius:0;
     color:var(--muted);background:transparent;border-color:transparent;
   }
   .row-actions .btn:hover{background:var(--accent-soft);color:var(--text);}
-  .row-actions .btn.danger:hover{background:#f5e8e3;color:var(--up);}
+  .row-actions .btn.danger:hover{background:#fbe9e7;color:var(--up);}
 
   .empty{padding:64px 20px;text-align:center;color:var(--muted);font-size:14px;}
   .err{padding:64px 20px;text-align:center;color:var(--up);font-size:14px;}
@@ -269,8 +253,8 @@
   .toast{
     position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);
     background:var(--accent-dark);color:#fff;
-    padding:12px 20px;border-radius:11px;font:500 13px 'Pretendard',sans-serif;
-    z-index:99999;box-shadow:0 8px 24px rgba(76,52,46,0.22);
+    padding:12px 20px;border-radius:0;font:500 13px 'Pretendard',sans-serif;
+    z-index:99999;box-shadow:0 8px 24px rgba(15,15,15,0.18);
     opacity:0;transition:opacity .2s ease,transform .2s ease;pointer-events:none;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
@@ -278,14 +262,14 @@
   /* Native select arrow polish */
   .search select{
     appearance:none;-webkit-appearance:none;
-    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path fill='none' stroke='%236f7c6d' stroke-width='1.5' d='M1 1l4 4 4-4'/></svg>");
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path fill='none' stroke='%2373726e' stroke-width='1.5' d='M1 1l4 4 4-4'/></svg>");
     background-repeat:no-repeat;background-position:right 12px center;padding-right:30px;
   }
 
   /* Scrollbar polish */
   .table-wrap::-webkit-scrollbar,.side::-webkit-scrollbar{width:8px;height:8px;}
-  .table-wrap::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:#d9d1c8;border-radius:8px;border:2px solid var(--surface);}
-  .table-wrap::-webkit-scrollbar-thumb:hover,.side::-webkit-scrollbar-thumb:hover{background:#b8ada2;}
+  .table-wrap::-webkit-scrollbar-thumb,.side::-webkit-scrollbar-thumb{background:#d3d3cf;border-radius:0;border:2px solid var(--surface);}
+  .table-wrap::-webkit-scrollbar-thumb:hover,.side::-webkit-scrollbar-thumb:hover{background:#a5a5a0;}
   .table-wrap::-webkit-scrollbar-track,.side::-webkit-scrollbar-track{background:transparent;}
   /* 공급가 변경 날짜 셀: 브라우저 기본 캘린더 아이콘 숨김 */
   input.pc-date::-webkit-calendar-picker-indicator{opacity:0;display:none;-webkit-appearance:none;}
@@ -293,13 +277,13 @@
   input.pc-date::-webkit-clear-button{display:none;-webkit-appearance:none;}
   input.pc-date{cursor:pointer;}
   /* 원가 · 원가(NEW) 변경 날짜 말풍선 (셀에 커서를 두면 표시) */
-  .date-tip{position:fixed;z-index:9999;pointer-events:none;padding:2px 6px;border-radius:4px;
+  .date-tip{position:fixed;z-index:9999;pointer-events:none;padding:2px 6px;border-radius:0;
     background:var(--text);color:#fff;font-size:10.5px;font-weight:500;line-height:1.4;
     font-variant-numeric:tabular-nums;white-space:nowrap;opacity:0;transition:opacity .08s ease;}
   .date-tip.show{opacity:1;}
   /* ERP 원가 변경 팝업 (그날 아침 동기화로 바뀐 원가(NEW) 목록) */
-  .erp-pop-back{position:fixed;inset:0;z-index:9000;background:rgba(42,26,21,0.28);display:flex;align-items:center;justify-content:center;padding:24px;}
-  .erp-pop{background:var(--surface);border-radius:14px;box-shadow:var(--shadow-md),0 0 0 1px var(--hairline);width:min(720px,100%);max-height:min(80vh,720px);display:flex;flex-direction:column;}
+  .erp-pop-back{position:fixed;inset:0;z-index:9000;background:rgba(15,15,15,0.4);display:flex;align-items:center;justify-content:center;padding:24px;}
+  .erp-pop{background:var(--surface);border-radius:0;box-shadow:var(--shadow-md),0 0 0 1px var(--hairline);width:min(720px,100%);max-height:min(80vh,720px);display:flex;flex-direction:column;}
   .erp-pop header{padding:18px 20px 12px;border-bottom:1px solid var(--hairline);}
   .erp-pop h3{margin:0;font-size:15px;font-weight:700;color:var(--text);letter-spacing:-0.01em;}
   .erp-pop header p{margin:5px 0 0;font-size:12px;color:var(--hint);line-height:1.5;}
@@ -399,8 +383,8 @@
               <th style="text-align:left;">상품명</th>
               <th style="width:100px;text-align:right;">기존 판매가</th>
               <th style="width:100px;text-align:right;">기존 매입가</th>
-              <th style="width:108px;text-align:right;background:#f8f5f2;">변경 판매가</th>
-              <th style="width:108px;text-align:right;background:#f8f5f2;">변경 매입가</th>
+              <th style="width:108px;text-align:right;background:#f7f7f5;">변경 판매가</th>
+              <th style="width:108px;text-align:right;background:#f7f7f5;">변경 매입가</th>
               <th style="width:64px;text-align:center;">완료</th>
               <th style="width:44px;"></th>
             </tr>
@@ -567,7 +551,7 @@ function uid(){ return 'r_'+Date.now().toString(36)+Math.random().toString(36).s
 function showToast(msg,color){
   const t=document.getElementById('toast');
   t.textContent=msg;
-  if(color) t.style.background=color; else t.style.background='#6f7c6d';
+  if(color) t.style.background=color; else t.style.background='#37352f';
   t.classList.add('show');
   clearTimeout(t._timer);
   t._timer=setTimeout(()=>t.classList.remove('show'),1800);
@@ -843,7 +827,7 @@ function startEdit(el, id, opt){
   if(type==='select'){
     const cur=r[k]||'';
     const sel=document.createElement('select');
-    sel.style.cssText='width:100%;padding:5px;border:1px solid var(--accent);border-radius:4px;font:12.5px Pretendard;';
+    sel.style.cssText='width:100%;padding:5px;border:1px solid var(--accent);border-radius:0;font:12.5px Pretendard;';
     sel.innerHTML=`<option value=""></option>`+col.options.map(o=>`<option value="${esc(o)}"${o===cur?' selected':''}>${esc(o)}</option>`).join('');
     el.innerHTML='';
     el.appendChild(sel);
@@ -1187,7 +1171,7 @@ async function save(){
     const el=document.getElementById('saveInfo');
     el.textContent='저장 실패: '+e.message;
     el.classList.add('err');
-    showToast('저장 실패: '+e.message,'#b04a3a');
+    showToast('저장 실패: '+e.message,'#c4332f');
   } finally {
     saving=false; updateSaveInfo();
   }
@@ -1549,7 +1533,7 @@ document.getElementById('fileUpload').addEventListener('change',async(ev)=>{
     showToast(`엑셀 ${parsed.length}건 준비됨 · [새로고침]을 눌러 반영`);
   } catch(e){
     console.error(e);
-    showToast('업로드 실패: '+e.message,'#b04a3a');
+    showToast('업로드 실패: '+e.message,'#c4332f');
   }
 });
 
@@ -1598,7 +1582,7 @@ function _psEnsure(){
   if(_psPop) return _psPop;
   const el = document.createElement('div');
   el.id = '__prodStatusPop';
-  el.style.cssText = 'position:absolute;z-index:1000;background:#fffdf5;border:1px solid #e5c76b;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,0.12);padding:8px 10px;min-width:180px;font-size:12px;color:#4a3c1e;line-height:1.5;display:none;user-select:text;font-family:inherit;';
+  el.style.cssText = 'position:absolute;z-index:1000;background:#ffffff;border:1px solid #dfdfdc;border-radius:0;box-shadow:0 4px 14px rgba(0,0,0,0.12);padding:8px 10px;min-width:180px;font-size:12px;color:#37352f;line-height:1.5;display:none;user-select:text;font-family:inherit;';
   document.body.appendChild(el);
   _psPop = el;
   el.addEventListener('mousedown', ev=>ev.stopPropagation());
@@ -1609,11 +1593,11 @@ function _psShow(cellEl, r){
   const info = { code: String(r.procode||'').trim(), model: String(r.model||'').trim() };
   if(!info.model && !info.code){ _psHide(); return; }
   const pop = _psEnsure();
-  const line = (label,val) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0;"><span style="color:#8a7a3a;font-weight:600;min-width:56px;">${label}</span><span class="__psCopy" data-copy="${esc(val)}" style="cursor:pointer;padding:2px 6px;border-radius:4px;background:#fff;border:1px solid #e5c76b;font-weight:600;font-family:monospace;">${esc(val)}</span></div>`;
+  const line = (label,val) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0;"><span style="color:#73726e;font-weight:600;min-width:56px;">${label}</span><span class="__psCopy" data-copy="${esc(val)}" style="cursor:pointer;padding:2px 6px;border-radius:0;background:#fff;border:1px solid #dfdfdc;font-weight:600;font-family:monospace;">${esc(val)}</span></div>`;
   const rows2 = [];
   if(info.code)  rows2.push(line('프로코드', info.code));
   if(info.model) rows2.push(line('모델명',   info.model));
-  pop.innerHTML = rows2.join('') + `<div style="color:#a68a4a;font-size:10.5px;margin-top:4px;">클릭해서 복사</div>`;
+  pop.innerHTML = rows2.join('') + `<div style="color:#73726e;font-size:10.5px;margin-top:4px;">클릭해서 복사</div>`;
   const rect = cellEl.getBoundingClientRect();
   const popW = 240;
   let left = window.scrollX + rect.left;
@@ -1632,7 +1616,7 @@ function _psShow(cellEl, r){
         try{ document.execCommand('copy'); } catch(_){}
         ta.remove();
       }
-      sp.style.background = '#e4d68a';
+      sp.style.background = '#e6e6e3';
       setTimeout(()=>{ sp.style.background='#fff'; }, 400);
     };
   });
@@ -1658,11 +1642,11 @@ function _psShowBySku(cellEl, r){
   const info = { procode: String(r.procode||'').trim(), model: String(r.model||'').trim() };
   if(!info.procode && !info.model){ _psHide(); return; }
   const pop = _psEnsure();
-  const line = (label,val) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0;"><span style="color:#8a7a3a;font-weight:600;min-width:56px;">${label}</span><span class="__psCopy" data-copy="${esc(val)}" style="cursor:pointer;padding:2px 6px;border-radius:4px;background:#fff;border:1px solid #e5c76b;font-weight:600;font-family:monospace;">${esc(val)}</span></div>`;
+  const line = (label,val) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0;"><span style="color:#73726e;font-weight:600;min-width:56px;">${label}</span><span class="__psCopy" data-copy="${esc(val)}" style="cursor:pointer;padding:2px 6px;border-radius:0;background:#fff;border:1px solid #dfdfdc;font-weight:600;font-family:monospace;">${esc(val)}</span></div>`;
   const rows2 = [];
   if(info.procode) rows2.push(line('프로코드', info.procode));
   if(info.model)   rows2.push(line('모델명',   info.model));
-  pop.innerHTML = rows2.join('') + `<div style="color:#a68a4a;font-size:10.5px;margin-top:4px;">클릭해서 복사</div>`;
+  pop.innerHTML = rows2.join('') + `<div style="color:#73726e;font-size:10.5px;margin-top:4px;">클릭해서 복사</div>`;
   const rect = cellEl.getBoundingClientRect();
   const popW = 240;
   let left = window.scrollX + rect.right + 6;
@@ -1681,7 +1665,7 @@ function _psShowBySku(cellEl, r){
         try{ document.execCommand('copy'); } catch(_){}
         ta.remove();
       }
-      sp.style.background = '#e4d68a';
+      sp.style.background = '#e6e6e3';
       setTimeout(()=>{ sp.style.background='#fff'; }, 400);
     };
   });
@@ -1771,7 +1755,7 @@ async function pcSaveRemote(){
     pcLastSavedAt = Date.now();
     pcPersistLocal();
   } catch(e){
-    showToast('공급가 변경 저장 실패: ' + e.message, '#b04a3a');
+    showToast('공급가 변경 저장 실패: ' + e.message, '#c4332f');
   } finally {
     pcSaving = false; pcUpdateSaveInfo();
   }
@@ -1828,22 +1812,22 @@ function pcRender(){
     return da < db ? -1 : 1;
   });
   tbody.innerHTML = pcRows.map(r=>{
-    const doneStyle = r.done ? 'opacity:0.55;background:#f2ede9;' : '';
+    const doneStyle = r.done ? 'opacity:0.55;background:#efefed;' : '';
     return `<tr data-id="${r._id}" style="${doneStyle}">
       <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:center;">
-        <input class="pc-inp pc-date" data-k="date" type="date" value="${esc(r.date||pcTodayStr())}" onclick="try{this.showPicker&&this.showPicker()}catch(_){}" onfocus="try{this.showPicker&&this.showPicker()}catch(_){}" style="width:100%;padding:6px 6px;border:1px solid var(--hairline);border-radius:6px;text-align:center;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};color:var(--text);font-family:inherit;">
+        <input class="pc-inp pc-date" data-k="date" type="date" value="${esc(r.date||pcTodayStr())}" onclick="try{this.showPicker&&this.showPicker()}catch(_){}" onfocus="try{this.showPicker&&this.showPicker()}catch(_){}" style="width:100%;padding:6px 6px;border:1px solid var(--hairline);border-radius:0;text-align:center;font-size:12px;background:${r.done?'#f7f7f5':'#fff'};color:var(--text);font-family:inherit;">
       </td>
       <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:center;">
-        <input class="pc-inp" data-k="sku" value="${esc(r.sku||'')}" style="width:100%;padding:6px 6px;border:1px solid var(--hairline);border-radius:6px;text-align:center;font-family:monospace;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};" placeholder="SKU#">
+        <input class="pc-inp" data-k="sku" value="${esc(r.sku||'')}" style="width:100%;padding:6px 6px;border:1px solid var(--hairline);border-radius:0;text-align:center;font-family:monospace;font-size:12px;background:${r.done?'#f7f7f5':'#fff'};" placeholder="SKU#">
       </td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--hairline);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.name||'')}</td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;">${pcFmtInt(r.oldPrice)}</td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;">${pcFmtInt(r.oldSupply)}</td>
-      <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:right;background:#fbf8f4;">
-        <input class="pc-inp" data-k="newPrice" value="${r.newPrice==null?'':pcFmtInt(r.newPrice)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};" placeholder="0">
+      <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:right;background:#f7f7f5;">
+        <input class="pc-inp" data-k="newPrice" value="${r.newPrice==null?'':pcFmtInt(r.newPrice)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f7f7f5':'#fff'};" placeholder="0">
       </td>
-      <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:right;background:#fbf8f4;">
-        <input class="pc-inp" data-k="newSupply" value="${r.newSupply==null?'':pcFmtInt(r.newSupply)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f8f5f2':'#fff'};color:${r.newSupplyManual?'#b04a3a':'inherit'};" placeholder="0" title="${r.newSupplyManual?'수기 입력됨':'변경 판매가 × 0.70 자동 (30% 마진)'}">
+      <td style="padding:6px 6px;border-bottom:1px solid var(--hairline);text-align:right;background:#f7f7f5;">
+        <input class="pc-inp" data-k="newSupply" value="${r.newSupply==null?'':pcFmtInt(r.newSupply)}" style="width:100%;padding:6px 8px;border:1px solid var(--hairline);border-radius:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:12px;background:${r.done?'#f7f7f5':'#fff'};color:${r.newSupplyManual?'#c4332f':'inherit'};" placeholder="0" title="${r.newSupplyManual?'수기 입력됨':'변경 판매가 × 0.70 자동 (30% 마진)'}">
       </td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:center;">
         <input type="checkbox" class="pc-done" ${r.done?'checked':''} style="width:16px;height:16px;cursor:pointer;">
@@ -1891,7 +1875,7 @@ function pcCloseFn(){
 }
 function pcApplyToMargin(r){
   const target = pcLookupBySku(r.sku);
-  if(!target){ showToast('SKU# 매칭 안됨: ' + r.sku, '#b04a3a'); return false; }
+  if(!target){ showToast('SKU# 매칭 안됨: ' + r.sku, '#c4332f'); return false; }
   const patch = {};
   if(r.newPrice != null)  patch.price = Number(r.newPrice);
   if(r.newSupply != null) patch.cost  = Math.round(Number(r.newSupply));
@@ -2003,7 +1987,7 @@ document.getElementById('pcTbody').addEventListener('change', ev=>{
     if(chk.checked){
       if(!r.sku || (r.newPrice == null && r.newSupply == null)){
         chk.checked = false;
-        showToast('SKU#와 변경 판매가/매입가를 먼저 입력하세요', '#b04a3a');
+        showToast('SKU#와 변경 판매가/매입가를 먼저 입력하세요', '#c4332f');
         return;
       }
       const ok = pcApplyToMargin(r);
@@ -2213,7 +2197,7 @@ document.getElementById('pcDownload').addEventListener('click', ()=>{
     return {t:'n', v:serial, z:'yyyy-mm-dd'};
   };
   const list = pcRows.filter(r => String(r.sku||'').trim() || r.name || r.newPrice != null || r.newSupply != null);
-  if(!list.length){ showToast('다운로드할 행이 없습니다', '#b04a3a'); return; }
+  if(!list.length){ showToast('다운로드할 행이 없습니다', '#c4332f'); return; }
   const aoa = [['날짜','SKU#','상품명','기존 판매가','기존 매입가','변경 판매가','변경 매입가','완료']];
   list.forEach(r=>{
     const sku = String(r.sku||'').trim();
