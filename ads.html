@@ -304,7 +304,7 @@ function stick() {
     const oh = o.offsetHeight;
     return [o, h, oh, Math.min(62, n ? n.offsetTop - top - oh - (h ? h.offsetHeight : 0) : 62)];
   });
-  for (const [o, h, oh, y] of pos) { o.style.setProperty('--st', y + 'px'); if (h) h.style.setProperty('--st', y + oh + 'px'); }
+  for (const [o, h, oh, y] of pos) { o.style.setProperty('--st', y + 'px'); if (h) h.style.setProperty('--st', y + oh - 3 + 'px'); }
 }
 
 function applyPreset() {
