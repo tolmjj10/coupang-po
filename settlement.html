@@ -2590,7 +2590,7 @@ function clearFileFromMonth(kind, ym) {
     // 1) 상태에서 제거
     clearFileFromState(kind);
     // 2) 월별 스토어에서도 제거
-    if (activeMonth && activeMonth !== 'ALL') clearFileFromMonth(kind, activeMonth);
+    if (activeMonth && activeMonth !== 'ALL') clearFileFromMonth(kind, activeMonth); renderDeductPanel();
     // 3) UI 복원
     const zone = document.getElementById(`drop-${kind}`);
     const label = zone.querySelector('.drop-file');
@@ -2950,6 +2950,7 @@ function renderEmptyResult() {
 // 월별 캐시에 현재 데이터 저장 (단일 업로드 모드에서 업로드 성공 후 호출)
 function saveCurrentToMonth(ym) {
   if (!ym) return;
+  const premiumBefore = (getActiveDeductions() || {}).premium;
   const store = monthsStore();
   const prev = store[ym] || {};
   store[ym] = {
@@ -2968,6 +2969,8 @@ function saveCurrentToMonth(ym) {
   };
   saveMonthsStore(store);
   renderMonthTabs();
+  // 마지막 파일이 올라와 프리미엄이 채워지면 상계 합계·순수익도 다시 계산
+  if ((getActiveDeductions() || {}).premium !== premiumBefore) { renderDeductPanel(); aggregate(); }
 }
 
 // 단일 업로드 handle() 후 자동 월 분류 — setupDrop을 교체하지 않고 외부에서 후처리
@@ -3114,11 +3117,16 @@ function calcDeductSum(d) {
   return (d.growth||0) + (d.premium||0) + (d.da||0) + (d.trial||0) + (d.awards||0) + (d.ppir||0);
 }
 
-// 프리미엄 데이터: 2027-01부터 매월 825,000 고정 (½ 적용된 값). 2026년까지는 settlement/deductions.json 값.
+// 프리미엄 데이터: 2027-01부터 매월 825,000 고정 (½ 적용된 값). 2026-11까지는 settlement/deductions.json 값.
+// 2026-12는 정산 파일 5개가 모두 올라오면 825,000.
 const PREMIUM_FIXED_FROM = '2027-01';
 const PREMIUM_FIXED = 825000;
-function withFixedPremium(ym, d) {
-  return ym >= PREMIUM_FIXED_FROM ? { ...d, premium: PREMIUM_FIXED } : d;
+const PREMIUM_WHEN_COMPLETE = '2026-12';
+const SETTLE_FILES = ['cpc', 'coupon', 'sales', 'patotal', 'salesanalysis'];
+function withFixedPremium(ym, d, entry) {
+  const fixed = ym >= PREMIUM_FIXED_FROM
+    || (ym === PREMIUM_WHEN_COMPLETE && !!entry && SETTLE_FILES.every(k => entry[k]));
+  return fixed ? { ...d, premium: PREMIUM_FIXED } : d;
 }
 
 function getActiveDeductions() {
@@ -3128,7 +3136,7 @@ function getActiveDeductions() {
     for (const [ym, d] of Object.entries(store)) {
       if (!d || !inActiveYear(ym)) continue;  // 전체 = 선택 연도만
       // 고정 프리미엄은 정산 파일이 올라온 월만 합산 (아직 안 온 달 제외)
-      const ded = (d.cpc || d.coupon) ? withFixedPremium(ym, d.deductions || {}) : d.deductions;
+      const ded = (d.cpc || d.coupon) ? withFixedPremium(ym, d.deductions || {}, d) : d.deductions;
       if (!ded) continue;
       for (const k of Object.keys(sum)) sum[k] += Number(ded[k]||0);
     }
@@ -3136,7 +3144,7 @@ function getActiveDeductions() {
   }
   if (!activeMonth) return null;
   const store = monthsStore();
-  return withFixedPremium(activeMonth, (store[activeMonth] && store[activeMonth].deductions) || { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 });
+  return withFixedPremium(activeMonth, (store[activeMonth] && store[activeMonth].deductions) || { growth:0, trial:0, awards:0, premium:0, ppir:0, da:0, bpa:0, awardsBoarre:0 }, store[activeMonth]);
 }
 
 /* CPC 파일의 BPA 합계(신규 구매 고객 + 인지도 상승)를 활성 월의 상계 테이블에 자동 주입.
