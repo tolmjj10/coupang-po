@@ -112,7 +112,7 @@ const TYPES = ['입찰가 올림', '입찰가 내림', '키워드 제외', '키�
 /* 판단 기준. 기준 ROAS(캠페인명 끝 %)를 손익분기로 보고, 주문 3건을 받을 만큼 광고비를 쓴 뒤에만 판단한다 */
 const MIN_ORD = 3, MIN_CLK0 = 100, GOOD = 1.5, KW_UP_ORD = 5, KW_BAD = .9;
 const S = { period: '14', brand: '', view: 'fix', sub: 'up', rec: 'live', camp: '' }, SORT = {};
-let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {}, ACTS = [], actErr = '', A = null, rseq = 0, dseq = 0, lastRows = [];
+let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {}, BIDS = {}, bidAt = '', ACTS = [], actErr = '', A = null, rseq = 0, dseq = 0, lastRows = [];
 const loaded = {}, OPEN = new Set(), FULL = new Set(), KS = {};   // 펼친 캠페인, 키워드 모두 보기, 캠페인별 키워드 정렬
 let SUBS = [];
 
@@ -131,6 +131,18 @@ const cpc = g => g.clk ? g.cost / g.clk : 0;
 const cvr = g => g.clk ? g.ord / g.clk * 100 : 0;
 const profit = (g, t) => g.rev * 100 / t - g.cost;          // 광고 후 이익(추정): 매출 ÷ 기준 ROAS − 광고비
 const itemOf = o => { const i = ITEMS[o] || []; return { full: i[0] || '', sku: i[1] || '', cat: i[2] || '미분류', owner: i[3] || '', name: i[4] || i[0] || o }; };
+/* 광고센터에 설정된 입찰가. 보고서는 고객 검색어(전기 라면포트), 등록은 붙여 쓴 키워드(전기라면포트)일 때가 많아 띄어쓰기를 빼고 맞춘다.
+   등록되지 않은 검색어는 스마트타겟팅으로 노출된 것이라 그룹의 검색 입찰가가 적용된다 */
+const nz = k => k.replace(/\s+/g, '').toLowerCase();
+function bidOf(cid, kw) {
+  const b = BIDS[cid];
+  if (!b) return null;
+  if (!b.idx) { b.idx = new Map(); for (const [k, v] of Object.entries(b.kw)) if (!b.idx.has(nz(k))) b.idx.set(nz(k), v); b.no = new Set(b.neg.map(nz)); }
+  const own = b.kw[kw] || b.idx.get(nz(kw)), v = own || b.s;
+  return { v, max: v[v.length - 1] || 0, own: !!own, neg: b.no.has(nz(kw)) };
+}
+const won = v => v.length > 1 ? `${n0(v[0])}~${n0(v[v.length - 1])}원` : v.length ? `${n0(v[0])}원` : '-';
+const campBid = cid => { const b = BIDS[cid]; return !b ? '' : [b.s.length ? `검색 ${won(b.s)}` : '', b.n.length ? `비검색 ${won(b.n)}` : '', b.roas.length ? `목표 수익률 ${b.roas.map(n0).join('·')}%` : ''].filter(Boolean).join(' / '); };
 /* 손익분기에서 이 광고비면 받았어야 할 주문 수 */
 const expOrd = (g, t, aov) => aov && t ? g.cost / (aov * 100 / t) : 0;
 
@@ -153,7 +165,7 @@ function analyze(days, prev) {
     let o = g.ord, v = g.rev;
     if (!o) for (const i of its) { const x = aovSku.get(i.sku); if (x) { o += x[0]; v += x[1]; } }   // 이 캠페인 주문이 없으면 같은 상품의 다른 캠페인 객단가
     const aov = o ? v / o : 0, p = old.get(g.cid), R = roas(g);
-    Object.assign(g, { name, t, its, aov, ai: isAI(name), brand: (CAMPS[g.cid] || [])[1], roas: R, profit: t ? profit(g, t) : null, prev: p && p.cost ? roas(p) : null, old: p, kws: [] });
+    Object.assign(g, { name, t, its, aov, ai: BIDS[g.cid] ? BIDS[g.cid].roas.length > 0 && !BIDS[g.cid].s.length : isAI(name), brand: (CAMPS[g.cid] || [])[1], roas: R, profit: t ? profit(g, t) : null, prev: p && p.cost ? roas(p) : null, old: p, kws: [] });
     const enough = g.ord ? (g.ord >= MIN_ORD || expOrd(g, t, aov) >= MIN_ORD) : (expOrd(g, t, aov) >= MIN_ORD || g.clk >= MIN_CLK0);
     g.cls = !t || !enough ? 'hold' : R < t ? 'fix' : R >= t * GOOD ? 'good' : 'keep';
     camps.push(g);
@@ -164,15 +176,36 @@ function analyze(days, prev) {
     if (!c || !c.t) continue;
     for (const r of rs) { const k = cid + '\n' + r[1]; let g = km.get(k); if (!g) km.set(k, g = { ...zero(), cid, kw: r[1], c }); add(g, r, 2); }
   }
-  for (const g of km.values()) if (g.cost && judge(g)) { kws.push(g); g.c.kws.push(g); }
+  pool([...km.values()]);
+  const seen = new Set();
+  for (const g of km.values()) {   // 입찰가를 같이 쓰는 검색어는 한 줄로 (이름은 광고비가 가장 큰 것)
+    if (seen.has(g.p)) continue;
+    seen.add(g.p);
+    const x = g.p === g ? g : Object.assign(g.p, { cid: g.cid, c: g.c, kw: g.p.top });
+    if (x.cost && judge(x)) { kws.push(x); x.c.kws.push(x); }
+  }
   return { camps, kws, days, prev };
 }
 
+/* 등록 키워드 하나를 같이 쓰는 검색어(전기 냄비 / 전기냄비)는 입찰가도 하나라 실적을 합쳐 판단한다 → g.p */
+function pool(list) {
+  const m = new Map();
+  for (const g of list) {
+    g.p = g;
+    if (g.c.ai || !bidOf(g.cid, g.kw)?.own) continue;
+    const k = g.cid + '\n' + nz(g.kw), a = m.get(k);
+    a ? a.push(g) : m.set(k, [g]);
+  }
+  for (const a of m.values()) if (a.length > 1) { const t = zero(); for (const g of a) for (const f in t) t[f] += g[f]; t.names = a.filter(g => g.cost).map(g => g.kw); t.top = a.reduce((x, y) => y.cost > x.cost ? y : x).kw; for (const g of a) g.p = t; }
+}
 /* 키워드 하나 판단: up 올리기 / down 내리기 / out 제외 / '' 조정 의견 없음 */
 function judge(g) {
-  const t = g.c.t, aov = g.ord ? g.rev / g.ord : g.c.aov, e = expOrd(g, t, aov), R = roas(g), now = cpc(g), be = t ? g.rev / Math.max(1, g.clk) * 100 / t : 0, r10 = x => Math.max(100, Math.round(x / 10) * 10);
-  const cls = !t || !g.cost ? '' : !g.ord ? (e >= MIN_ORD || (!aov && g.clk >= MIN_CLK0) ? 'out' : '') : e >= MIN_ORD && R < t * KW_BAD ? 'down' : g.ord >= KW_UP_ORD && R >= t * GOOD ? 'up' : '';
-  Object.assign(g, { cls, t, roas: R, cpc: now, name: g.c.name, camp: g.c.name, profit: t ? profit(g, t) : null, rec: cls === 'up' ? r10(now * 1.2) : cls === 'down' ? r10(Math.max(now * .7, Math.min(be, now * .95))) : 0 });
+  const t = g.c.t, P = g.p || g, aov = P.ord ? P.rev / P.ord : g.c.aov, e = expOrd(P, t, aov), R = roas(P), now = cpc(P), be = t ? P.rev / Math.max(1, P.clk) * 100 / t : 0, r10 = x => Math.max(100, Math.round(x / 10) * 10);
+  const bid = g.c.ai ? null : bidOf(g.cid, g.kw), base = bid?.max || now;   // 권장 = 설정 입찰가 기준 (없으면 평균 CPC)
+  let cls = !t || !g.cost ? '' : !P.ord ? (e >= MIN_ORD || (!aov && P.clk >= MIN_CLK0) ? 'out' : '') : e >= MIN_ORD && R < t * KW_BAD ? 'down' : P.ord >= KW_UP_ORD && R >= t * GOOD ? 'up' : '';
+  const neg = !!bidOf(g.cid, g.kw)?.neg;
+  if (neg) cls = '';   // 이미 제외 키워드로 등록됨
+  Object.assign(g, { cls, t, neg, info: bid, base, bid: bid?.max || null, roas: roas(g), cpc: cpc(g), many: P.names?.length > 1 ? P.names : null, name: g.c.name, camp: g.c.name, profit: t ? profit(g, t) : null, rec: cls === 'up' ? r10(base * 1.2) : cls === 'down' ? r10(base * Math.max(.7, Math.min(.95, now ? be / now : 1))) : 0 });
   return cls;
 }
 
@@ -208,7 +241,7 @@ function measure(r) {
   const t = r.target || 0;
   const w = wins(r).map(([a, b]) => {
     const days = inRange(a, b), g = zero();
-    for (const d of days) if (byKw(r)) { for (const x of KW[d]?.get(r.cid) || []) if (x[1] === r.kw) add(g, x, 2); } else for (const x of ROWS[d] || []) if (x[0] === r.cid) add(g, x, 3);
+    for (const d of days) if (byKw(r)) { for (const x of KW[d]?.get(r.cid) || []) if (nz(x[1]) === nz(r.kw)) add(g, x, 2); } else for (const x of ROWS[d] || []) if (x[0] === r.cid) add(g, x, 3);
     return { ...g, n: days.length, a, b };
   });
   const base = w[0];
@@ -226,7 +259,7 @@ function verdict(b, x, t) {
 }
 const isLive = r => span(r.date, DAYS[DAYS.length - 1]) < 28;
 const vCls = v => v === '효과 있음' ? 'good' : v === '나빠짐' ? 'bad' : 'wait';
-const recent = (cid, kw) => ACTS.filter(a => a.cid === cid && (a.kw || '') === (kw || '') && span(a.date, today()) <= 7).sort((a, b) => b.date.localeCompare(a.date))[0];
+const recent = (cid, kw) => ACTS.filter(a => a.cid === cid && nz(a.kw || '') === nz(kw || '') && span(a.date, today()) <= 7).sort((a, b) => b.date.localeCompare(a.date))[0];
 
 /* ── 화면 ── */
 function passCamp(g, withKw) {
@@ -246,7 +279,7 @@ const CARD = { fix: '수정 필요', kw: '키워드 조정', good: '고효율', 
 const NOTE = {
   fix: '기준 ROAS에 못 미치는 캠페인. 손실이 큰 순서. 캠페인명을 누르면 키워드가 펼쳐짐',
   good: '기준 ROAS의 1.5배를 넘는 캠페인. 이익이 큰 순서', keep: '기준은 넘지만 1.5배에는 못 미치는 캠페인', hold: '주문 3건을 받을 만큼 광고비를 쓰지 않아 아직 판단하지 않는 캠페인',
-  up: '주문 5건 이상이고 ROAS가 기준의 1.5배를 넘는 키워드. 광고센터에 등록돼 있지 않으면 키워드를 추가한 뒤 입찰가 설정', down: '팔리기는 하지만 ROAS가 기준에 못 미치는 키워드', out: '주문 3건을 받을 만큼 썼는데 주문이 없는 키워드',
+  up: '주문 5건 이상이고 ROAS가 기준의 1.5배를 넘는 키워드. 평균 CPC = 실제로 낸 클릭당 금액, 설정 입찰가 = 지금 광고센터에 넣어 둔 금액', down: '팔리기는 하지만 ROAS가 기준에 못 미치는 키워드', out: '주문 3건을 받을 만큼 썼는데 주문이 없는 키워드',
   rec: '조치 전 7일과 조치 다음 날부터 1주씩 비교. 광고 후 이익이 늘면 효과 있음'
 };
 const centerUrl = cid => `https://advertising.coupang.com/marketing/dashboard/sales/campaign/${encodeURIComponent(cid)}/group`;
@@ -254,8 +287,8 @@ const center = cid => `<a class="btn" href="${centerUrl(cid)}" target="_blank" r
 const money = v => v == null ? '-' : `<span class="${v < 0 ? 'bad' : 'good'}">${v < 0 ? '-' : '+'}${n0(Math.abs(v))}</span>`;
 const acts = (i, cid, kw) => { const r = recent(cid, kw); return `<td><button type="button" class="btn" data-act="${i}">조치 기록</button> ${center(cid)}${r ? `<span class="done">${md(r.date)} ${esc(r.type)}</span>` : ''}</td>`; };
 const prods = g => { const a = g.its.map(i => i.name); return a.slice(0, 2).join(', ') + (a.length > 2 ? ` 외 ${a.length - 2}개` : ''); };
-const COL_C = [['name', '캠페인 / 상품', 1], [null, '확인할 점', 1], ['cost', '광고비'], ['rev', '광고매출'], ['ord', '주문'], ['roas', 'ROAS'], ['t', '기준'], ['prev', '이전 ROAS'], ['profit', '광고 후 이익'], [null, '']];
-const COL_K = [['kw', '키워드 / 캠페인', 1], ['cost', '광고비'], ['rev', '광고매출'], ['clk', '클릭'], ['ord', '주문'], ['roas', 'ROAS'], ['t', '기준'], ['cpc', '평균 CPC'], ['rec', '권장 CPC'], ['profit', '광고 후 이익'], [null, '']];
+const COL_C = [['name', '캠페인 / 상품', 1], [null, '확인할 점', 1], ['cost', '광고비'], ['rev', '광고매출'], ['ord', '주문'], ['roas', 'ROAS'], ['t', '기준'], ['prev', '이전 ROAS'], [null, '설정 입찰가'], ['profit', '광고 후 이익'], [null, '']];
+const COL_K = [['kw', '키워드 / 캠페인', 1], ['cost', '광고비'], ['rev', '광고매출'], ['clk', '클릭'], ['ord', '주문'], ['roas', 'ROAS'], ['t', '기준'], ['cpc', '평균 CPC'], ['bid', '설정 입찰가'], ['rec', '권장 입찰가'], ['profit', '광고 후 이익'], [null, '']];
 
 function table(cols, rows, line, key, def) {
   const { k, d } = SORT[key] || def, sgn = d ? -1 : 1;
@@ -266,27 +299,29 @@ function table(cols, rows, line, key, def) {
   if (!rows.length) return '<div class="empty">해당하는 항목이 없습니다.</div>';
   return `<table><thead><tr>${cols.map(c => c[0] ? `<th tabindex="0" data-k="${c[0]}" class="${c[2] ? 's ' : ''}${c[0] === k ? 'on' : ''}" aria-sort="${c[0] === k ? (d ? 'descending' : 'ascending') : 'none'}">${c[1]}${c[0] === k ? (d ? ' ↓' : ' ↑') : ''}</th>` : `<th class="${c[2] ? 's' : ''}">${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(line).join('')}</tbody></table>`;
 }
-const recTxt = g => g.cls === 'out' ? '<b>제외</b>' : g.c.ai ? '<span class="wait" title="AI 캠페인은 키워드별 입찰가를 정할 수 없음">AI 캠페인</span>' : `<b>${n0(g.rec)}원</b> <small>${g.rec >= g.cpc ? '+' : ''}${n0((g.rec / g.cpc - 1) * 100)}%</small>`;
+const recTxt = g => g.cls === 'out' ? '<b>제외</b>' : g.c.ai ? '<span class="wait" title="AI 캠페인은 키워드별 입찰가를 정할 수 없음">AI 캠페인</span>' : g.cls === 'down' && g.rec >= g.base ? '<b>제외 검토</b> <small>이미 최저가</small>'
+  : `<b>${n0(g.rec)}원</b> <small>${g.rec >= g.base ? '+' : ''}${n0((g.rec / g.base - 1) * 100)}%${g.info && !g.info.own ? ' · 키워드 등록 필요' : ''}</small>${g.many ? `<br><small title="${esc(g.many.join(', '))}">띄어쓰기만 다른 검색어와 합쳐 계산</small>` : ''}`;
+const bidTxt = g => g.neg ? '<span class="wait">제외됨</span>' : !g.info || !g.info.max ? '-' : g.info.own ? won(g.info.v) : `${won(g.info.v)}<br><small title="등록하지 않은 키워드라 그룹의 검색 입찰가로 노출됨">스마트타겟팅</small>`;
 
 /* 캠페인 펼침: 고른 기간의 지면 합계 + 키워드 전체 */
-const COL_S = [['kw', '키워드', 1], ['cls', '조정 의견', 1], ['cost', '광고비'], ['rev', '광고매출'], ['ord', '주문'], ['roas', 'ROAS'], ['clk', '클릭'], ['cpc', '평균 CPC'], ['profit', '광고 후 이익'], [null, '']];
+const COL_S = [['kw', '키워드', 1], ['cls', '조정 의견', 1], ['cost', '광고비'], ['rev', '광고매출'], ['ord', '주문'], ['roas', 'ROAS'], ['clk', '클릭'], ['cpc', '평균 CPC'], ['bid', '설정 입찰가'], ['profit', '광고 후 이익'], [null, '']];
 const ORDER = { up: 3, down: 2, out: 1, '': 0 };
 function kwRows(c) {
   const m = new Map();
   for (const d of A.days) for (const r of KW[d]?.get(c.cid) || []) { let g = m.get(r[1]); if (!g) m.set(r[1], g = { ...zero(), cid: c.cid, kw: r[1], c }); add(g, r, 2); }
   const { k, d } = KS[c.cid] || { k: 'rev', d: true }, sgn = d ? -1 : 1, val = g => k === 'cls' ? ORDER[g.cls] : g[k];
-  const l = [...m.values()]; l.forEach(judge);
-  return l.sort((a, b) => { const x = val(a), y = val(b); return (k === 'kw' ? sgn * x.localeCompare(y, 'ko', { numeric: true }) : x === y ? 0 : sgn * (x < y ? -1 : 1)) || b.rev - a.rev || b.cost - a.cost || b.imp - a.imp; });
+  const l = [...m.values()]; pool(l); l.forEach(judge);
+  return l.sort((a, b) => { const x = val(a), y = val(b); if (x == null || y == null) { if (x != y) return (x == null) - (y == null); } return (k === 'kw' ? sgn * x.localeCompare(y, 'ko', { numeric: true }) : x === y ? 0 : sgn * (x < y ? -1 : 1)) || b.rev - a.rev || b.cost - a.cost || b.imp - a.imp; });
 }
 function subRows(c) {
   if (!OPEN.has(c.cid)) return '';
   const { k, d } = KS[c.cid] || { k: 'rev', d: true }, all = kwRows(c), none = all.filter(g => !g.clk && !g.rev), words = all.filter(g => g.clk || g.rev), full = FULL.has(c.cid);
-  const line = (t, cls = '') => `<tr class="sub ${cls}"><td class="s name" style="max-width:none" colspan="10">${t}</td></tr>`;
+  const line = (t, cls = '') => `<tr class="sub ${cls}"><td class="s name" style="max-width:none" colspan="11">${t}</td></tr>`;
   const more = (l, n, t) => !full && l.length > n ? line(`<button type="button" class="link" data-full="${esc(c.cid)}">${t} ${n0(l.length)}개 모두 보기</button>`) : '';
-  const nums = g => `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${c.t && g.cost && g.cls ? (g.roas < c.t ? 'bad' : 'good') : ''}">${g.cost ? n0(roas(g)) + '%' : '-'}</td><td>${n0(g.clk)}</td><td>${g.clk ? n0(cpc(g)) + '원' : '-'}</td><td>${c.t && g.cost ? money(profit(g, c.t)) : '-'}</td>`;
+  const nums = (g, bt) => `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${c.t && g.cost && g.cls ? (g.roas < c.t ? 'bad' : 'good') : ''}">${g.cost ? n0(roas(g)) + '%' : '-'}</td><td>${n0(g.clk)}</td><td>${g.clk ? n0(cpc(g)) + '원' : '-'}</td><td>${bt}</td><td>${c.t && g.cost ? money(profit(g, c.t)) : '-'}</td>`;
   const row = (g, cls) => { const i = SUBS.push(g) - 1, done = recent(c.cid, g.kw);
-    return `<tr class="sub ${cls}"><td class="s name" title="${esc(g.kw)}">${esc(g.kw)}</td><td class="s why">${g.cls ? ({ up: '올리기 ', down: '내리기 ', out: '' })[g.cls] + recTxt(g) : cls === 'nc' ? `노출 ${n0(g.imp)}회` : ''}</td>${nums(g)}<td><button type="button" class="btn" data-sub="${i}">조치 기록</button>${done ? `<span class="done">${md(done.date)} ${esc(done.type)}</span>` : ''}</td></tr>`; };
-  const areas = [1, 0, 2].filter(i => c.ar[i].imp || c.ar[i].cost || c.ar[i].rev).map(i => `<tr class="sub area"><td class="s name">${AREAS[i]} 합계</td><td></td>${nums(c.ar[i])}<td></td></tr>`).join('');
+    return `<tr class="sub ${cls}"><td class="s name" title="${esc(g.kw)}">${esc(g.kw)}</td><td class="s why">${g.cls ? ({ up: '올리기 ', down: '내리기 ', out: '' })[g.cls] + recTxt(g) : cls === 'nc' ? `노출 ${n0(g.imp)}회` : ''}</td>${nums(g, bidTxt(g))}<td><button type="button" class="btn" data-sub="${i}">조치 기록</button>${done ? `<span class="done">${md(done.date)} ${esc(done.type)}</span>` : ''}</td></tr>`; };
+  const areas = [1, 0, 2].filter(i => c.ar[i].imp || c.ar[i].cost || c.ar[i].rev).map(i => `<tr class="sub area"><td class="s name">${AREAS[i]} 합계</td><td></td>${nums(c.ar[i], c.ai || !BIDS[c.cid] || i === 2 ? '-' : won(i ? BIDS[c.cid].n : BIDS[c.cid].s))}<td></td></tr>`).join('');
   const head = `<tr class="sub khead" data-cid="${esc(c.cid)}">${COL_S.map(h => h[0] ? `<th tabindex="0" data-ks="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === 'kw' ? 'name ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (d ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (d ? ' ↓' : ' ↑') : ''}</th>` : '<td></td>').join('')}</tr>`;
   return areas + (all.length ? head : '') + (words.length ? (full ? words : words.slice(0, 50)).map(g => row(g, g.rev > 0 ? 'sold' : '')).join('') + more(words, 50, '키워드') : line('이 기간에 클릭이나 주문이 있는 검색 키워드가 없습니다.'))
     + (none.length ? line(`클릭 없는 키워드 ${n0(none.length)}개 · 하루 노출 20회 이상`, 'nc') + (full ? none : none.slice(0, 20)).map(g => row(g, 'nc')).join('') + more(none, 20, '클릭 없는 키워드') : '');
@@ -304,9 +339,9 @@ function stick() {
 const redraw = () => { const t = $('box').scrollTop; draw(); if (S.view !== 'rec') { $('box').scrollTop = t; stick(); } };
 
 const campLine = (g, i) => `<tr class="${OPEN.has(g.cid) ? 'open' : ''}"><td class="s name" title="${esc(g.name + '\n' + g.its.map(x => `${x.name} (${x.sku})`).join('\n'))}"><button type="button" class="tog" data-c="${esc(g.cid)}" aria-expanded="${OPEN.has(g.cid)}">${esc(g.name)}</button><small>${esc(prods(g))}</small></td><td class="s why">${reason(g)}</td>`
-  + `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${g.t && g.cls !== 'hold' ? (g.roas < g.t ? 'bad' : 'good') : ''}">${n0(g.roas)}%</td><td>${g.t ? n0(g.t) + '%' : '-'}</td><td>${g.prev == null ? '-' : n0(g.prev) + '%'}</td><td>${money(g.profit)}</td>${acts(i, g.cid)}</tr>${subRows(g)}`;
+  + `<td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.ord)}</td><td class="${g.t && g.cls !== 'hold' ? (g.roas < g.t ? 'bad' : 'good') : ''}">${n0(g.roas)}%</td><td>${g.t ? n0(g.t) + '%' : '-'}</td><td>${g.prev == null ? '-' : n0(g.prev) + '%'}</td><td>${campBid(g.cid).split(' / ').map(esc).join('<br>') || '-'}</td><td>${money(g.profit)}</td>${acts(i, g.cid)}</tr>${subRows(g)}`;
 const kwLine = (g, i) => `<tr><td class="s name" title="${esc(g.kw + '\n' + g.name)}"><b>${esc(g.kw)}</b><small>${esc(g.name)}</small></td><td>${n0(g.cost)}</td><td>${n0(g.rev)}</td><td>${n0(g.clk)}</td><td>${n0(g.ord)}</td>`
-  + `<td class="${g.roas < g.t ? 'bad' : 'good'}">${n0(g.roas)}%</td><td>${n0(g.t)}%</td><td>${n0(g.cpc)}원</td><td>${recTxt(g)}</td><td>${money(g.profit)}</td>${acts(i, g.cid, g.kw)}</tr>`;
+  + `<td class="${g.roas < g.t ? 'bad' : 'good'}">${n0(g.roas)}%</td><td>${n0(g.t)}%</td><td>${n0(g.cpc)}원</td><td>${bidTxt(g)}</td><td>${recTxt(g)}</td><td>${money(g.profit)}</td>${acts(i, g.cid, g.kw)}</tr>`;
 
 function recTable(rows) {
   lastRows = rows; $('count').textContent = `${n0(rows.length)}건`;
@@ -318,7 +353,7 @@ function recTable(rows) {
     return `<td class="wk"><b>${n0(x.rev)}원</b>${ch == null ? '' : ` <small>${ch >= 0 ? '+' : ''}${n0(ch)}%</small>`}<br>ROAS ${x.cost ? n0(roas(x)) + '%' : '-'}<br><small>광고비 ${n0(x.cost)} · 주문 ${n0(x.ord)}</small>${x.n < 7 ? `<br><small>${x.n}/7일 집계</small>` : ''}${x.v ? `<br><span class="${vCls(x.v)}">${x.v}</span>` : ''}</td>`;
   };
   return `<table><thead><tr><th class="s">조치일</th><th class="s">대상</th><th class="s">조치</th><th>조치 전 7일 매출</th><th>1주 뒤</th><th>2주 뒤</th><th>3주 뒤</th><th>4주 뒤</th><th class="s">판정</th><th></th></tr></thead><tbody>` + rows.map((r, i) => {
-    const m = r.m, dup = ACTS.some(a => a.id !== r.id && a.cid === r.cid && (!a.kw || !byKw(r) || a.kw === r.kw) && Math.abs(span(a.date, r.date)) <= 7);
+    const m = r.m, dup = ACTS.some(a => a.id !== r.id && a.cid === r.cid && (!a.kw || !byKw(r) || nz(a.kw) === nz(r.kw)) && Math.abs(span(a.date, r.date)) <= 7);
     return `<tr><td class="s">${md(r.date)}${r.by ? `<br><small>${esc(r.by)}</small>` : ''}</td><td class="s name" title="${esc(r.camp + '\n' + (r.item || ''))}"><b>${esc(r.kw || r.camp)}</b><small>${esc(r.kw ? r.camp : r.item)}</small></td>`
       + `<td class="s why" style="min-width:180px"><b>${esc(r.type)}</b>${r.before || r.after ? `<br>${esc(r.before || '?')} → ${esc(r.after || '?')}` : ''}${r.memo ? `<br><small>${esc(r.memo)}</small>` : ''}</td>`
       + wk(m.w[0]) + m.w.slice(1).map(x => wk(x, m.w[0])).join('')
@@ -381,7 +416,7 @@ function openForm(f) {
 function newAct(g) {
   const a = { fix: g.ai ? '목표 광고수익률 변경' : '입찰가 내림', good: '예산 올림', keep: '기타', hold: '기타', up: '입찰가 올림', down: '입찰가 내림', out: '키워드 제외' }[g.cls] || '기타', c = g.c || g;
   let by = ''; try { by = localStorage.getItem('adsActBy') || ''; } catch {}
-  openForm({ rec: { cid: g.cid, camp: c.name, item: c.its.map(i => i.name).join(', ').slice(0, 300), kw: g.kw || '', target: c.t, date: today(), type: a, by } });
+  openForm({ rec: { cid: g.cid, camp: c.name, item: c.its.map(i => i.name).join(', ').slice(0, 300), kw: g.kw || '', target: c.t, date: today(), type: a, before: !BIDS[g.cid] ? '' : g.kw ? (g.info && !g.neg ? won(g.info.v).replace(/^-$/, '') : '') : campBid(g.cid).slice(0, 60), by } });
 }
 async function send(body) {
   const r = await fetch('/api/ads-actions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -453,9 +488,9 @@ $('box').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('th')) e.t
 
 (async () => {
   try {
-    const [ix] = await Promise.all([get('data/ads/index.json'), get('/api/ads-actions', { cache: 'no-store' }).then(j => { ACTS = j; }).catch(e => { actErr = e.message; })]);
+    const [ix] = await Promise.all([get('data/ads/index.json'), get('/api/ads-actions', { cache: 'no-store' }).then(j => { ACTS = j; }).catch(e => { actErr = e.message; }), get('data/ads/bids.json').then(j => { BIDS = j.camps; bidAt = j.updated; }).catch(() => {})]);
     DAYS = ix.days; if (!DAYS.length) throw new Error('데이터 없음');
-    $('meta').textContent = `${DAYS[DAYS.length - 1]}까지 · 전환 1일 기준 · 광고비 VAT 별도 · 광고 후 이익 = 광고매출 ÷ 기준 ROAS − 광고비 (추정)`;
+    $('meta').textContent = `${DAYS[DAYS.length - 1]}까지 · ${bidAt ? `입찰가 ${md(bidAt.slice(0, 10))} ${bidAt.slice(11, 16)} 조회 · ` : ''}전환 1일 기준 · 광고비 VAT 별도 · 광고 후 이익 = 광고매출 ÷ 기준 ROAS − 광고비 (추정)`;
     render();
   } catch (e) { $('meta').textContent = ''; $('box').innerHTML = `<div class="empty">광고 데이터를 불러오지 못했습니다. (${esc(e.message)})</div>`; }
 })();

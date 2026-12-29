@@ -4,6 +4,7 @@
   python scripts/refresh_ads.py            # 마지막 저장일 다음날~어제 수집 → 변환 → push (평일 1일치, 월요일 금~일 3일치)
   python scripts/refresh_ads.py --from 2026-12-01 --to 2026-12-28   # 기간 지정 수집
   python scripts/refresh_ads.py --build    # 이미 받은 result.json 파일로 변환만
+  python scripts/refresh_ads.py --bids     # 설정 입찰가만 다시 조회
   옵션: --no-push, --kw-only (키워드 보고서만 다시 수집)
 
 - 광고센터에서는 캠페인 전체로 받고, 여기서 오아/보아르만 남긴다. 다른 브랜드는 저장하지 않고 합계만 로그에 찍는다.
@@ -11,6 +12,7 @@
 - data/ads/<YYYY-MM>.json     날짜별 [캠페인, 옵션ID, 지면, 노출, 클릭, 광고비, 주문1일, 매출1일, 주문14일, 매출14일, 판매수량1일, 판매수량14일]
 - data/ads/kw/<YYYY-MM-DD>.json  하루치 [캠페인, 키워드, 노출, 클릭, 광고비, 주문1일, 매출1일, 주문14일, 매출14일, 판매수량1일, 판매수량14일] (검색 영역)
   클릭·주문이 있는 키워드 전부 + 클릭 없는 키워드는 하루 노출 KW_MIN_IMP 이상만. 원본(하루 60MB)은 변환 후 삭제
+- data/ads/bids.json  광고센터에 설정된 입찰가 {캠페인: {s:검색, n:비검색, roas:목표 광고수익률, kw:{키워드:[원]}, neg:[제외 키워드]}} — 하루 1회
 """
 import argparse, datetime as dt, json, re, subprocess, sys, urllib.request, warnings
 from pathlib import Path
@@ -25,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / 'settlement_files' / 'ads'      # gitignore 대상 (원본 엑셀은 올리지 않음)
 OUT = ROOT / 'data' / 'ads'
 FETCH = ROOT / 'scripts' / 'fetch_ads.mjs'
+FETCH_BIDS = ROOT / 'scripts' / 'fetch_ad_bids.mjs'
 KW_MIN_IMP = 20                               # 클릭 없는 키워드 저장 기준 (캠페인·키워드별 하루 노출)
 MAX_DAYS = 31                                 # 광고센터 최장 한 달
 
@@ -168,6 +171,33 @@ def build(res):
     dump('index.json', {'days': all_days, 'updated': dt.datetime.now().isoformat(timespec='minutes')})
 
 
+def refresh_bids(force=False):
+    """설정 입찰가 조회. 오늘 이미 받았으면 건너뛴다. 실패해도 광고 데이터에는 영향 없음 → True 면 새로 저장됨"""
+    today = dt.date.today().isoformat()
+    if not force and (load_month('bids.json').get('updated') or '')[:10] == today:
+        return False
+    try:
+        days = [d for d in load_month('index.json').get('days', [])][-30:]
+        camps = sorted({r[0] for ym in {d[:7] for d in days} for d, rows in load_month(f'{ym}.json')['days'].items() if d in days for r in rows})
+        WORK.mkdir(parents=True, exist_ok=True)
+        (WORK / 'bids_params.json').write_text(json.dumps({'camps': camps}), encoding='utf-8')
+        raw = WORK / 'bids_raw.json'
+        raw.unlink(missing_ok=True)
+        r = subprocess.run(f'ego-browser nodejs -e "await import(\'file:///{FETCH_BIDS.as_posix()}\')"', shell=True, timeout=900)
+        if r.returncode or not raw.exists():
+            raise RuntimeError(f'조회 실패 (code={r.returncode})')
+        res = json.loads(raw.read_text(encoding='utf-8'))
+        if res['fail']:
+            print('[입찰가] 실패:', res['fail'][:5])
+        if len(res['camps']) < len(camps) * 0.8:
+            raise RuntimeError(f"{len(res['camps'])}/{len(camps)}개만 조회됨 — 기존 값 유지")
+        dump('bids.json', {'updated': dt.datetime.now().isoformat(timespec='minutes'), 'camps': dict(sorted(res['camps'].items()))})
+        return True
+    except Exception as e:
+        print('[warn] 설정 입찰가 조회 실패 — 기존 값 유지, 다음 예약 시각에 다시 시도:', e)
+        return False
+
+
 def git_push(msg):
     git = lambda *a, **k: subprocess.run(['git', *a], cwd=ROOT, **k)
     git('add', 'data/ads', check=True)
@@ -188,7 +218,14 @@ def main():
     ap.add_argument('--from', dest='frm'); ap.add_argument('--to')
     ap.add_argument('--build', action='store_true'); ap.add_argument('--no-push', action='store_true')
     ap.add_argument('--kw-only', action='store_true')
+    ap.add_argument('--bids', action='store_true')
     a = ap.parse_args()
+    if a.bids:
+        if not refresh_bids(force=True):
+            raise SystemExit(1)
+        if not a.no_push:
+            git_push('광고 설정 입찰가 갱신')
+        return
     if not a.build:
         yday = dt.date.today() - dt.timedelta(days=1)
         to = dt.date.fromisoformat(a.to) if a.to else yday
@@ -199,6 +236,8 @@ def main():
             frm = dt.date.fromisoformat(idx[-1]) + dt.timedelta(days=1) if idx else to
         if frm > to:
             print(f'[skip] {to} 까지 이미 저장됨')
+            if refresh_bids() and not a.no_push:
+                git_push('광고 설정 입찰가 갱신')
             return
         frm = max(frm, to - dt.timedelta(days=MAX_DAYS - 1))
         WORK.joinpath('raw').mkdir(parents=True, exist_ok=True)
@@ -213,7 +252,9 @@ def main():
     res = json.loads((WORK / 'result.json').read_text(encoding='utf-8'))
     build_kw(res) if a.kw_only else build(res)
     if not a.no_push:
-        git_push(f"광고 데이터 자동 갱신 ({res['to']})")
+        git_push(f"광고 데이터 자동 갱신 ({res['to']})")   # 입찰가 조회가 늦어져도 광고 데이터는 먼저 올린다
+        if refresh_bids():
+            git_push('광고 설정 입찰가 갱신')
 
 
 if __name__ == '__main__':
