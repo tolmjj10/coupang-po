@@ -19,6 +19,9 @@
  *  - client:'margin-v3'(저장 직전 서버 값과 병합하는 margin.html)·'erp-sync' 는 병합 기준 baseRev 가
  *    지금 rev 와 같아야 저장(다르면 409 → 다시 병합).
  *  - 그 밖의 저장(옛 탭, new.html 신제품 자동 추가)은 기존 행을 안 바꾸고 새 행만 붙인 경우만 받는다(아니면 409).
+ *
+ * 담당자 연동(client:'owner-sync', items:[{name, owner}]): 신제품 탭(new.html)에서 담당자를 바꾸면
+ * 상품명이 같은 행의 담당자 칸만 서버가 직접 바꾼다(표 전체 저장이 아니라 다른 칸을 되돌릴 일 없음). 응답 {matched, updated}
  */
 import { logChange } from './_changelog.js';
 
@@ -150,6 +153,32 @@ export function appendOnly(prevData, data) {
   return { ok: true, data: out, added: added.length };
 }
 
+/* 담당자 연동용 상품명 비교: 공백·대소문자 무시 */
+const ownerNameKey = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
+
+/* 신제품 탭에서 바꾼 담당자를 같은 상품명 행에 적용. 담당자 칸 말고는 안 건드린다. */
+export function applyOwnerSync(prevData, items) {
+  const rows = Array.isArray(prevData) ? prevData : prevData?.rows;
+  if (!Array.isArray(rows)) return { matched: 0, updated: 0, data: prevData };
+  const want = new Map();
+  for (const it of Array.isArray(items) ? items.slice(0, 500) : []) {
+    const k = ownerNameKey(it?.name);
+    if (!k || typeof it.owner !== 'string' || it.owner.length > 20) continue;
+    want.set(k, it.owner.trim());
+  }
+  let matched = 0, updated = 0;
+  const out = rows.map(r => {
+    const k = r && typeof r === 'object' ? ownerNameKey(r.name) : '';
+    if (!k || !want.has(k)) return r;
+    matched++;
+    const owner = want.get(k);
+    if (String(r.owner ?? '') === owner) return r;
+    updated++;
+    return { ...r, owner };
+  });
+  return { matched, updated, data: Array.isArray(prevData) ? out : { ...prevData, rows: out } };
+}
+
 function jsonResponse(obj, status) {
   return new Response(JSON.stringify(obj), {
     status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
@@ -173,7 +202,13 @@ export async function onRequestPost({ request, env, waitUntil }) {
   try { prevData = prev ? JSON.parse(prev) : null; } catch (_) { prevData = null; }
   const client = data && !Array.isArray(data) ? data.client : undefined;
   const prevRev = prevData && !Array.isArray(prevData) ? prevData.rev : undefined;
-  if (client === 'margin-v3' || client === 'erp-sync') {
+  let ownerSync = null;
+  if (client === 'owner-sync') {
+    // 신제품 탭 담당자 연동: 담당자 칸만 바꿔 저장 (바뀐 게 없으면 저장 안 함)
+    ownerSync = applyOwnerSync(prevData, data.items);
+    if (!ownerSync.updated) return jsonResponse({ matched: ownerSync.matched, updated: 0 }, 200);
+    data = ownerSync.data;
+  } else if (client === 'margin-v3' || client === 'erp-sync') {
     // 저장 직전 서버 값과 병합한 화면·스크립트: 병합 기준(baseRev)이 지금 서버 버전과 같아야 저장
     if (prevRev && data.baseRev !== prevRev) {
       return jsonResponse({ error: 'stale', message: '그사이 다른 곳에서 저장됨 — 다시 병합해서 저장하세요', rev: prevRev }, 409);
@@ -199,5 +234,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
   // 변경이력에는 버전 표시(rev) 변화는 빼고 남김
   const noRev = v => (v && !Array.isArray(v) ? JSON.stringify({ ...v, rev: undefined }) : JSON.stringify(v));
   waitUntil(logChange(env, '상품 > 마진테이블', prevData ? noRev(prevData) : prev, noRev(data)));
+  if (ownerSync) return jsonResponse({ matched: ownerSync.matched, updated: ownerSync.updated }, 200);
   return new Response('ok');
 }

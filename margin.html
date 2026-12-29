@@ -1125,6 +1125,42 @@ async function refreshFromServer(){
   }catch(_){}
 }
 
+/* ── 담당자 연동 (마진테이블 → 신제품) ──
+   병합 기준(mergeBase: 저장 직전 읽은 서버 값, 못 읽었으면 마지막으로 맞춘 값)과 비교해 이 탭에서 바꾼 담당자
+   (또는 담당자 있는 행의 상품명을 바꾼 행)만 모아,
+   신제품 탭에서 전산명이 같은 행의 담당자 칸만 바꾼다. 신제품 탭에서 바뀌어 받아온 값은 이 탭이 바꾼 게 아니라 다시 보내지 않는다. */
+const pendingNewOwner=new Map(); // 이름키 → {name, manager} : 아직 신제품에 못 보낸 것
+function collectOwnerChanges(base, saved){
+  const out=new Map();
+  if(!base || !base.m || !Array.isArray(saved)) return out; // 아직 서버 값을 한 번도 못 읽음 → 비교 불가
+  const srv=base;
+  for(const r of saved){
+    const name=String(r?.name||'').trim();
+    if(!name) continue;
+    const k=mKey(r);
+    if(!k || srv.dup.has(k)) continue;
+    const s=srv.m.get(k);
+    const owner=String(r.owner||'').trim();
+    const ownerChanged = s ? String(s.owner||'').trim()!==owner : !!owner;
+    const nameChanged = !!s && String(s.name||'').trim()!==name;
+    if(ownerChanged || (nameChanged && owner)) out.set(name.replace(/\s+/g,'').toLowerCase(), {name, manager:owner});
+  }
+  return out;
+}
+async function syncOwnersToNew(){
+  if(!pendingNewOwner.size) return;
+  const sending=new Map(pendingNewOwner);
+  const res=await fetch('/api/new-state',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({op:'manager-sync', items:[...sending.values()]})
+  });
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  for(const [k,v] of sending) if(pendingNewOwner.get(k)===v) pendingNewOwner.delete(k);
+  const r=await res.json().catch(()=>({}));
+  if(r.updated) console.log(`[margin→new] 담당자 ${r.updated}건 신제품에 반영`);
+}
+
 async function save(){
   if(saving) return;
   saving=true; updateSaveInfo();
@@ -1157,6 +1193,9 @@ async function save(){
       if(res.status!==409) break;
     }
     if(!res.ok) throw new Error(res.status===409?'다른 곳에서 계속 저장 중 — 잠시 후 다시 저장':'HTTP '+res.status);
+    // 이 탭에서 바꾼 담당자 → 신제품 탭 같은 전산명 행에도 반영 (실패해도 저장엔 영향 없음, 다음 저장 때 다시 보냄)
+    collectOwnerChanges(mergeBase, rowsPayload).forEach((v,k)=>pendingNewOwner.set(k,v));
+    syncOwnersToNew().catch(e=>console.warn('[margin→new] 담당자 연동 실패 (다음 저장 때 다시 보냄):', e.message));
     setMergeBase(rowsPayload);
     dirty=false;
     lastSavedAt=Date.now();

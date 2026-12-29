@@ -1170,6 +1170,9 @@ async function _saveRemoteOnce() {
   const el = document.getElementById('saveStatus');
   _suppressRemoteLoadUntil = Date.now() + 5000;
   const sentSnap = JSON.stringify(data);
+  /* 이 탭에서 바꾼 담당자 (저장 성공 후 마진테이블에 반영) */
+  let ownerChanges = new Map();
+  try { ownerChanges = _collectManagerChanges(_baseSnap ? JSON.parse(_baseSnap) : [], JSON.parse(sentSnap)); } catch (_) {}
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
@@ -1202,7 +1205,11 @@ async function _saveRemoteOnce() {
       setTimeout(() => { if (el.textContent.startsWith('✓')) el.textContent = ''; }, 4000);
     }
     // 신제품 저장 성공 후 마진테이블 동기화 시도 (실패해도 저장 UX엔 영향 X)
-    syncToMargin().catch(err => console.warn('[new→margin] sync failed:', err));
+    // 새 상품 추가 → 담당자 연동 순서로 (같은 마진 데이터를 동시에 고치지 않게)
+    ownerChanges.forEach((v, k) => _pendingOwnerSync.set(k, v));
+    syncToMargin().catch(err => console.warn('[new→margin] sync failed:', err))
+      .then(() => syncOwnersToMargin())
+      .catch(err => console.warn('[new→margin] 담당자 연동 실패 (다음 저장 때 다시 보냄):', err));
   } catch (e) {
     /* 실패하면 미저장으로 남겨 1분 자동 저장이 다시 보낸다 (행 삭제처럼 save()를 거치지 않은 변경 포함) */
     _isDirty = true;
@@ -1286,6 +1293,41 @@ async function syncToMargin() {
   });
   if (!putRes.ok) throw new Error('margin POST HTTP ' + putRes.status);
   console.log(`[new→margin] ${toAdd.length}건 마진테이블에 추가됨`);
+}
+
+/**
+ * 신제품 → 마진테이블 담당자 연동
+ * 이 탭에서 담당자를 바꾼 행(또는 담당자가 있는 행의 전산명을 바꾼 행)만 모아, 마진테이블에서 상품명이 같은 행의
+ * 담당자 칸만 바꾼다. 다른 곳(마진테이블)에서 바뀌어 받아온 값은 이 탭이 바꾼 게 아니라 다시 보내지 않는다.
+ */
+const _pendingOwnerSync = new Map(); // 이름키 → { name, owner } : 아직 마진테이블에 못 보낸 것 (실패 시 다음 저장 때 재시도)
+function _collectManagerChanges(baseRows, rows) {
+  const out = new Map();
+  const B = new Map((baseRows || []).filter(r => r && r.id).map(r => [r.id, r]));
+  for (const r of rows || []) {
+    if (!r) continue;
+    const name = String(r.realName || '').trim();
+    if (!name) continue;
+    const mgr = String(r.manager || '').trim();
+    const b = B.get(r.id);
+    const mgrChanged = b ? String(b.manager || '').trim() !== mgr : !!mgr;
+    const nameChanged = !!b && String(b.realName || '').trim() !== name;
+    if (mgrChanged || (nameChanged && mgr)) out.set(_mgNormName(name), { name, owner: mgr });
+  }
+  return out;
+}
+async function syncOwnersToMargin() {
+  if (!_pendingOwnerSync.size) return;
+  const sending = new Map(_pendingOwnerSync);
+  const res = await fetch('/api/margin-state', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ client: 'owner-sync', items: [...sending.values()] })
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  for (const [k, v] of sending) if (_pendingOwnerSync.get(k) === v) _pendingOwnerSync.delete(k);
+  const r = await res.json().catch(() => ({}));
+  if (r.updated) console.log(`[new→margin] 담당자 ${r.updated}건 마진테이블에 반영`);
 }
 
 function saveNow() {

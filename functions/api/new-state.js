@@ -10,6 +10,9 @@
  * - base(그 탭이 마지막으로 받은 행)를 보내면: base → rows 사이에 그 탭이 바꾼 값만 최신 KV에 적용
  * - base 없이 보내는 구버전 탭: 최근 저장본 중 가장 가까운 것을 base로 추정해 같은 방식으로 병합
  * 응답은 병합된 전체 상태(JSON)다.
+ *
+ * 담당자 연동(op:'manager-sync', items:[{name, manager}]): 마진테이블(margin.html)에서 담당자를 바꾸면
+ * 전산명(realName)이 같은 행의 담당자 칸만 서버가 직접 바꾼다. 응답 {matched, updated}
  */
 import { logChange } from './_changelog.js';
 
@@ -148,6 +151,30 @@ export function mergeState(incoming, current, history = []) {
   };
 }
 
+/* 담당자 연동용 상품명 비교: 공백·대소문자 무시 */
+const nameKey = s => String(s ?? '').replace(/\s+/g, '').toLowerCase();
+
+/* 마진테이블에서 바꾼 담당자를 전산명이 같은 행에 적용. 담당자 칸 말고는 안 건드린다. */
+export function applyManagerSync(state, items) {
+  const want = new Map();
+  for (const it of Array.isArray(items) ? items.slice(0, 500) : []) {
+    const k = nameKey(it?.name);
+    if (!k || typeof it.manager !== 'string' || it.manager.length > 20) continue;
+    want.set(k, it.manager.trim());
+  }
+  let matched = 0, updated = 0;
+  const rows = state.rows.map(r => {
+    const k = isPlain(r) ? nameKey(r.realName) : '';
+    if (!k || !want.has(k)) return r;
+    matched++;
+    const manager = want.get(k);
+    if (String(r.manager ?? '') === manager) return r;
+    updated++;
+    return { ...r, manager };
+  });
+  return { matched, updated, state: { ...state, rows } };
+}
+
 export async function onRequestGet({ env }) {
   if (!env.STATE_KV) {
     return new Response('STATE_KV binding missing', { status: 500 });
@@ -172,6 +199,25 @@ export async function onRequestPost({ request, env, waitUntil }) {
   let incoming;
   try { incoming = JSON.parse(text); } catch (e) {
     return new Response('Invalid JSON', { status: 400 });
+  }
+  if (isPlain(incoming) && incoming.op === 'manager-sync') {
+    // 마진테이블 담당자 연동: 담당자 칸만 바꿔 저장 (바뀐 게 없으면 저장 안 함)
+    const json = obj => new Response(JSON.stringify(obj), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
+    const [prev, histRaw] = await Promise.all([env.STATE_KV.get(KEY), env.STATE_KV.get(HIST_KEY)]);
+    const prevState = parseState(prev);
+    if (!prevState) return json({ matched: 0, updated: 0 });
+    const r = applyManagerSync(prevState, incoming.items);
+    if (!r.updated) return json({ matched: r.matched, updated: 0 });
+    const merged = JSON.stringify(r.state);
+    await env.STATE_KV.put(KEY, merged);
+    let history = [];
+    try { const h = JSON.parse(histRaw || '[]'); if (Array.isArray(h)) history = h.filter(Array.isArray); } catch {}
+    if (!history.length) history = [prevState.rows];
+    waitUntil(env.STATE_KV.put(HIST_KEY, JSON.stringify([r.state.rows, ...history].slice(0, HIST_MAX))));
+    waitUntil(logChange(env, '상품 > 신제품', prev, merged));
+    return json({ matched: r.matched, updated: r.updated });
   }
   if (Array.isArray(incoming)) incoming = { rows: incoming };
   if (!isPlain(incoming) || !Array.isArray(incoming.rows)) {
