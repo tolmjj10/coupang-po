@@ -84,11 +84,11 @@ def dump(name, obj):
 
 
 def margin_map():
-    """옵션ID → [SKU, 카테고리, 담당자] (마진테이블 KV). 실패하면 기존 값 유지."""
+    """옵션ID → [SKU, 카테고리, 담당자, 전산 상품명] (마진테이블 KV). 실패하면 기존 값 유지."""
     try:
         r = urllib.request.Request('https://coupang-po.pages.dev/api/margin-state', headers={'User-Agent': 'Mozilla/5.0'})
         rows = json.load(urllib.request.urlopen(r, timeout=30))['rows']
-        return {str(x['viid']).strip(): [str(x.get('sku') or ''), x.get('cat') or '', x.get('owner') or '']
+        return {str(x['viid']).strip(): [str(x.get('sku') or ''), x.get('cat') or '', x.get('owner') or '', x.get('name') or '']
                 for x in rows if x.get('viid')}
     except Exception as e:
         print('[warn] 마진테이블 매핑 실패 — 기존 매핑 유지:', e)
@@ -130,13 +130,13 @@ def build(res):
             for c, n, br in x[['cid', 'cname', 'brand']].drop_duplicates('cid').itertuples(index=False):
                 a['camps'][c] = [n, br]
             for o, p in x[['opt', 'prod']].drop_duplicates('opt').itertuples(index=False):
-                a['items'][o] = [p, *(mm.get(o) or (a['items'].get(o) or ['', '', '', ''])[1:4])]
+                a['items'][o] = [p, *(mm.get(o) or (a['items'].get(o) or [''] * 5)[1:5])]
             w = kw[kw['day'] == d].groupby(['cid', 'word'], sort=True)[cols].sum()
             w = w[(w['clk'] > 0) | (w['o14'] > 0)]
             dump(f'kw/{d}.json', [[k[0], k[1], *ints(v)] for k, v in zip(w.index, w.values)])
         for o in a['items']:                  # 마진테이블이 나중에 채워진 상품도 반영
             if o in mm:
-                a['items'][o][1:4] = mm[o]
+                a['items'][o][1:5] = mm[o]
         used = {r[0] for v in a['days'].values() for r in v}
         useo = {r[1] for v in a['days'].values() for r in v}
         a['camps'] = {k: v for k, v in sorted(a['camps'].items()) if k in used}

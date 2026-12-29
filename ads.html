@@ -23,31 +23,30 @@
   h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.024em; margin: 0; }
   .meta { font-size: 11.5px; color: var(--text-hint); }
   .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; background: var(--surface);
-    border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; }
-  .seg { display: inline-flex; background: #fdfbf9; border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
-  .seg button { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 11px; border: 0; border-radius: 5px; background: none; color: var(--text-hint); cursor: pointer; }
+    border: 1px solid var(--border); padding: 10px 14px; }
+  .seg { display: inline-flex; background: #fdfbf9; border: 1px solid var(--border); padding: 3px; }
+  .seg button { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 11px; border: 0; background: none; color: var(--text-hint); cursor: pointer; }
   .seg button:hover { color: var(--text); }
   .seg button[aria-pressed=true] { background: var(--accent-dark); color: #fff; }
-  .toolbar input, .toolbar select { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
-  .toolbar input[type=search] { min-width: 180px; }
-  .toolbar .right { margin-left: auto; }
+  .toolbar input, .toolbar select, .tabs input[type=search] { border-radius: 0; font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .tabs input[type=search] { width: 260px; padding: 7px 10px; }
   .lab { font-size: 11.5px; color: var(--text-hint); }
   :is(button, input, select, th):focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
   .kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
-  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); padding: 10px 14px; }
   .kpi .l { font-size: 11.5px; color: var(--text-hint); font-weight: 600; }
   .kpi .v { font-size: 19px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .kpi .c { font-size: 11px; color: var(--text-hint); margin-top: 2px; min-height: 14px; }
   .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .chart { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 6px; }
+  .chart { position: relative; background: var(--surface); border: 1px solid var(--border); padding: 10px 14px 6px; }
   .chart .t { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
   .chart svg { display: block; width: 100%; height: 140px; }
   .chart text { font-size: 10px; fill: var(--text-hint); }
-  .tip { position: absolute; pointer-events: none; background: var(--text); color: #fff; font-size: 11.5px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; display: none; z-index: 5; }
+  .tip { position: absolute; pointer-events: none; background: var(--text); color: #fff; font-size: 11.5px; padding: 5px 8px; white-space: nowrap; display: none; z-index: 5; }
   .tabs { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
   .tabs .right { margin-left: auto; font-size: 12px; color: var(--text-hint); display: flex; gap: 14px; align-items: center; }
   .tabs label { cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
-  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: auto; max-height: calc(100vh - 60px); }
+  .box { background: var(--surface); border: 1px solid var(--border); overflow: auto; max-height: calc(100vh - 60px); }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
   th { position: sticky; top: 0; z-index: 2; background: #faf7f4; color: var(--text-hint); font-weight: 600; cursor: pointer; user-select: none; }
@@ -56,6 +55,15 @@
   td.name { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
   tr.sum td { font-weight: 700; background: #f7f2ed; position: sticky; top: 31px; z-index: 1; }
   tbody tr:not(.sum):hover td { background: #fdfbf9; }
+  .tog { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .tog::before { content: '▸'; display: inline-block; width: 14px; color: var(--text-hint); }
+  .tog[aria-expanded=true]::before { content: '▾'; }
+  .tog:hover { text-decoration: underline; }
+  tr.open td { background: var(--accent-light); font-weight: 600; }
+  tr.sub td { background: #fdfbf9; font-size: 12px; }
+  tr.sub td.name { padding-left: 38px; }
+  tr.sub.area td { color: var(--text-hint); }
+  tr.sub .link { font: inherit; background: none; border: 0; padding: 0; color: var(--accent-dark); font-weight: 600; text-decoration: underline; cursor: pointer; }
   .bad { color: var(--neg); font-weight: 700; } .good { color: var(--ok); font-weight: 700; }
   .empty { padding: 40px 20px; text-align: center; color: var(--text-hint); font-size: 13px; }
   @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(4, minmax(0,1fr)); } .charts { grid-template-columns: 1fr; } }
@@ -74,7 +82,6 @@
     <select id="owner" aria-label="담당자"></select>
     <span class="lab">전환 기준</span><div class="seg" id="basis" title="광고 클릭 후 며칠 안의 주문까지 광고 매출로 볼지"></div>
     <span class="lab" id="basisNote" hidden>수집한 날까지 집계된 전환만 포함</span>
-    <input type="search" id="q" class="right" placeholder="캠페인 / 상품 / SKU 검색">
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -82,6 +89,7 @@
 
   <div class="tabs">
     <div class="seg" id="view"></div>
+    <input type="search" id="q" placeholder="캠페인 / 상품 / SKU / 키워드 검색" aria-label="검색">
     <div class="right">
       <label id="lowWrap"><input type="checkbox" id="low"> 기준 ROAS 미달만</label>
       <span id="count"></span>
@@ -100,7 +108,8 @@ const AREAS = ['검색 영역', '비검색 영역', '외부 채널(오디언스 
 const VIEWS = { camp: '캠페인', item: '상품', cat: '카테고리', kw: '키워드', area: '노출 지면', day: '일자' };
 const S = { preset: '7', brand: '', basis: '1', view: 'camp', sort: 'cost', desc: true, from: '', to: '' };
 let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {};
-const loaded = {};
+const loaded = {}, OPEN = new Set(), FULL = new Set();   // 펼친 캠페인, 키워드 전체 보기
+let curDays = [], curGs = [];
 let seq = 0;
 
 const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
@@ -127,7 +136,7 @@ function pass(r) {
   if ($('cat').value && (it[2] || '미분류') !== $('cat').value) return false;
   if ($('owner').value && it[3] !== $('owner').value) return false;
   const q = $('q').value.trim().toLowerCase();
-  return !q || S.view === 'kw' || `${c[0]} ${it[0]} ${it[1]}`.toLowerCase().includes(q);
+  return !q || S.view === 'kw' || `${c[0]} ${it[0]} ${it[1]} ${it[4]}`.toLowerCase().includes(q);
 }
 const rowsOf = days => days.flatMap(d => (ROWS[d] || []).filter(pass).map(r => [d, r]));
 
@@ -135,12 +144,12 @@ function group(list) {
   const m = new Map();
   for (const [d, r] of list) {
     const it = ITEMS[r[1]] || ['', '', '', ''];
-    const k = S.view === 'camp' ? r[0] : S.view === 'item' ? r[1] : S.view === 'cat' ? (it[2] || '미분류') : S.view === 'area' ? AREAS[r[2]] : d;
+    const k = S.view === 'camp' ? r[0] : S.view === 'item' ? (it[1] || r[1]) : S.view === 'cat' ? (it[2] || '미분류') : S.view === 'area' ? AREAS[r[2]] : d;
     let g = m.get(k);
     if (!g) {
       g = { ...zero(), key: k, name: k };
       if (S.view === 'camp') { g.name = (CAMPS[k] || [k])[0]; g.target = targetOf(g.name); }
-      if (S.view === 'item') { g.name = it[0].split(',')[0] + (it[0].includes(',') ? ' · ' + it[0].split(',').slice(-1)[0] : ''); g.full = it[0]; g.sku = it[1]; g.cat = it[2]; g.owner = it[3]; }
+      if (S.view === 'item') { g.name = it[4] || it[0]; g.full = `${g.name}\n쿠팡 상품명: ${it[0]}`; g.sku = it[1]; g.cat = it[2]; g.owner = it[3]; }
       m.set(k, g);
     }
     add(g, r, 3);
@@ -160,6 +169,19 @@ function groupKw(days) {
   return [...m.values()].map(g => (g.camps = g.cs.size, g));
 }
 
+/* 캠페인 펼침: 지면 합계 + 키워드(광고매출 내림차순, 매출이 같거나 없으면 광고비 내림차순) */
+function detail(cid) {
+  const ar = AREAS.map(name => ({ ...zero(), name })), m = new Map();
+  for (const d of curDays) {
+    for (const r of ROWS[d] || []) if (r[0] === cid) add(ar[r[2]], r, 3);
+    for (const r of KW[d] || []) if (r[0] === cid) {
+      let g = m.get(r[1]);
+      if (!g) m.set(r[1], g = { ...zero(), name: r[1] });
+      add(g, r, 2);
+    }
+  }
+  return { areas: ar.filter(a => a.imp || a.cost || a.rev).map(derive), words: [...m.values()].map(derive).sort((a, b) => b.rev - a.rev || b.cost - a.cost) };
+}
 function derive(g) {
   g.roas = g.cost ? g.rev / g.cost * 100 : (g.rev ? Infinity : 0);
   g.ctr = g.imp ? g.clk / g.imp : 0; g.cpc = g.clk ? g.cost / g.clk : 0; g.cvr = g.clk ? g.ord / g.clk : 0;
@@ -211,7 +233,7 @@ function renderCharts(days, list) {
   });
 }
 function renderTable(gs) {
-  gs.forEach(derive);
+  curGs = gs; gs.forEach(derive);
   const isCamp = S.view === 'camp';
   $('lowWrap').style.display = isCamp ? '' : 'none';
   if (isCamp && $('low').checked) gs = gs.filter(g => g.target && g.cost && g.gap < 0);
@@ -232,6 +254,7 @@ function renderTable(gs) {
   const sum = gs.reduce((t, g) => { for (const c of ['imp', 'clk', 'cost', 'ord', 'rev']) t[c] += g[c]; return t; }, zero());
   derive(sum); sum.name = '합계';
   const cell = (g, h) => {
+    if (h[0] === 'name' && isCamp && g.key) return `<td class="s name" title="${esc(g.name)}"><button type="button" class="tog" data-c="${esc(g.key)}" aria-expanded="${OPEN.has(g.key)}">${esc(g.name)}</button></td>`;
     if (h[0] === 'name') return `<td class="s name" title="${esc(g.full || g.name)}">${esc(g.name)}</td>`;
     if (h[2]) return `<td class="s">${esc(g[h[0]] || '')}</td>`;
     if (h[0] === 'camps') return `<td>${g.camps ? n0(g.camps) : ''}</td>`;
@@ -239,8 +262,20 @@ function renderTable(gs) {
     if (h[0] === 'gap') return g.target && g.cost ? `<td class="${g.gap < 0 ? 'bad' : 'good'}">${g.gap < 0 ? '▼' : '▲'} ${n0(Math.abs(g.gap))}%p</td>` : '<td></td>';
     return `<td>${COLS.find(c => c[0] === h[0])[2](g)}</td>`;
   };
+  const sub = g => {
+    if (!isCamp || !OPEN.has(g.key)) return '';
+    const line = t => `<tr class="sub"><td class="s name" colspan="${head.length}">${t}</td></tr>`;
+    if (curDays.some(d => !KW[d])) return line('키워드 불러오는 중');
+    const { areas, words } = detail(g.key), show = FULL.has(g.key) ? words : words.slice(0, 50);
+    const tr = (x, c) => `<tr class="sub ${c}">${head.map(h => cell(x, h)).join('')}</tr>`;
+    return areas.map(a => tr({ ...a, name: a.name + ' 합계' }, 'area')).join('')
+      + (words.length ? show.map(w => tr(w, '')).join('') : line('이 기간에 클릭이나 전환이 발생한 검색 키워드가 없습니다.'))
+      + (words.length > show.length ? line(`<button type="button" class="link" data-full="${esc(g.key)}">키워드 ${n0(words.length)}개 모두 보기</button>`) : '');
+  };
+  const top = $('box').scrollTop;
   $('box').innerHTML = `<table><thead><tr>${head.map(h => `<th tabindex="0" data-k="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (S.desc ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (S.desc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>`
-    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr>${head.map(h => cell(g, h)).join('')}</tr>`).join('') + '</tbody></table>';
+    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${isCamp && OPEN.has(g.key) ? 'open' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
+  $('box').scrollTop = top;
 }
 
 function applyPreset() {
@@ -268,10 +303,31 @@ async function render() {
   if (my !== seq) return;
   fillSel('cat', '전체 카테고리', new Set(Object.values(ITEMS).map(i => i[2] || '미분류')));
   fillSel('owner', '전체 담당자', new Set(Object.values(ITEMS).map(i => i[3])));
+  curDays = days;
   const list = rowsOf(days), tot = l => l.reduce((t, x) => add(t, x[1], 3), zero());
   renderKpi(tot(list), prev.length === len && days.length === len ? tot(rowsOf(prev)) : null);   // 이전 기간이 전부 있을 때만 비교
   if (days.length) renderCharts(days, list); else $('charts').innerHTML = '';
   renderTable(S.view === 'kw' ? groupKw(days) : group(list));
+  fillOpen();
+}
+async function fillOpen() {   // 펼친 캠페인이 있으면 그 기간 키워드를 받아 다시 그림
+  if (S.view !== 'camp' || !OPEN.size || curDays.every(d => KW[d])) return;
+  const my = seq;
+  try { await Promise.all(curDays.map(loadKw)); }
+  catch (e) { if (my === seq) { OPEN.clear(); renderTable(group(rowsOf(curDays))); $('count').textContent = '키워드를 불러오지 못했습니다. 다시 눌러 주세요.'; } return; }
+  if (my === seq) renderTable(group(rowsOf(curDays)));
+}
+function toggleCamp(e) {
+  const f = e.target.closest('[data-full]');
+  if (f) { FULL.add(f.dataset.full); renderTable(curGs); return true; }
+  const b = e.target.closest('tr:not(.sub):not(.sum)')?.querySelector('.tog');
+  if (!b) return false;
+  const c = b.dataset.c;
+  OPEN.has(c) ? (OPEN.delete(c), FULL.delete(c)) : OPEN.add(c);
+  renderTable(curGs);
+  $('box').querySelector(`.tog[data-c="${c}"]`)?.focus({ preventScroll: true });
+  fillOpen();
+  return true;
 }
 function seg(id, opts, key, after) {
   const draw = () => { $(id).innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${S[key] === v}">${l}</button>`).join(''); };
@@ -290,7 +346,7 @@ for (const id of ['from', 'to']) $(id).onchange = () => {
 $('cat').onchange = $('owner').onchange = $('low').onchange = render;
 let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(render, 200); };
 const sortBy = e => { const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k; S.desc = S.sort === k ? !S.desc : true; S.sort = k; render(); };
-$('box').onclick = sortBy; $('box').onkeydown = e => { if (e.key === 'Enter') sortBy(e); };
+$('box').onclick = e => { toggleCamp(e) || sortBy(e); }; $('box').onkeydown = e => { if (e.key === 'Enter') sortBy(e); };
 let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => DAYS.length && render(), 200); }).observe($('charts').parentElement.querySelector('.toolbar'));
 
 (async () => {
