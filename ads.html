@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>쿠팡 광고 현황</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #fbfbfe; --surface: #ffffff; --border: #ebe6df; --border-strong: #d9d1c8;
+    --text: #2a1a15; --text-hint: #7a706a;
+    --accent: #aa9791; --accent-dark: #8b756c; --accent-light: #f2ede9;
+    --neg: #b05858; --ok: #55774f;
+  }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR',-apple-system,BlinkMacSystemFont,sans-serif;
+    background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+  .wrap { max-width: 1720px; margin: 0 auto; padding: 20px 24px 22px; }
+  header.page { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.024em; margin: 0; }
+  .meta { font-size: 11.5px; color: var(--text-hint); }
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; }
+  .seg { display: inline-flex; background: #fdfbf9; border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+  .seg button { font: inherit; font-size: 12px; font-weight: 600; padding: 5px 11px; border: 0; border-radius: 5px; background: none; color: var(--text-hint); cursor: pointer; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed=true] { background: var(--accent-dark); color: #fff; }
+  .toolbar input, .toolbar select { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+  .toolbar input[type=search] { min-width: 180px; }
+  .toolbar .right { margin-left: auto; }
+  .lab { font-size: 11.5px; color: var(--text-hint); }
+  :is(button, input, select, th):focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
+  .kpis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .kpi .l { font-size: 11.5px; color: var(--text-hint); font-weight: 600; }
+  .kpi .v { font-size: 19px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kpi .c { font-size: 11px; color: var(--text-hint); margin-top: 2px; min-height: 14px; }
+  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .chart { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px 6px; }
+  .chart .t { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .chart svg { display: block; width: 100%; height: 140px; }
+  .chart text { font-size: 10px; fill: var(--text-hint); }
+  .tip { position: absolute; pointer-events: none; background: var(--text); color: #fff; font-size: 11.5px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; display: none; z-index: 5; }
+  .tabs { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tabs .right { margin-left: auto; font-size: 12px; color: var(--text-hint); display: flex; gap: 14px; align-items: center; }
+  .tabs label { cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: auto; max-height: calc(100vh - 60px); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; z-index: 2; background: #faf7f4; color: var(--text-hint); font-weight: 600; cursor: pointer; user-select: none; }
+  th.on { color: var(--text); }
+  th.s, td.s { text-align: left; }
+  td.name { max-width: 420px; overflow: hidden; text-overflow: ellipsis; }
+  tr.sum td { font-weight: 700; background: #f7f2ed; position: sticky; top: 31px; z-index: 1; }
+  tbody tr:not(.sum):hover td { background: #fdfbf9; }
+  .bad { color: var(--neg); font-weight: 700; } .good { color: var(--ok); font-weight: 700; }
+  .empty { padding: 40px 20px; text-align: center; color: var(--text-hint); font-size: 13px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(4, minmax(0,1fr)); } .charts { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .wrap { padding: 12px; } .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page"><h1>쿠팡 광고 현황</h1><div class="meta" id="meta">불러오는 중</div></header>
+
+  <div class="toolbar">
+    <div class="seg" id="preset"></div>
+    <span><input type="date" id="from" aria-label="시작일"> ~ <input type="date" id="to" aria-label="종료일"></span>
+    <div class="seg" id="brand"></div>
+    <select id="cat" aria-label="카테고리"></select>
+    <select id="owner" aria-label="담당자"></select>
+    <span class="lab">전환 기준</span><div class="seg" id="basis" title="광고 클릭 후 며칠 안의 주문까지 광고 매출로 볼지"></div>
+    <span class="lab" id="basisNote" hidden>수집한 날까지 집계된 전환만 포함</span>
+    <input type="search" id="q" class="right" placeholder="캠페인 / 상품 / SKU 검색">
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="charts" id="charts"></div>
+
+  <div class="tabs">
+    <div class="seg" id="view"></div>
+    <div class="right">
+      <label id="lowWrap"><input type="checkbox" id="low"> 기준 ROAS 미달만</label>
+      <span id="count"></span>
+    </div>
+  </div>
+  <div class="box" id="box"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n0 = v => Math.round(v).toLocaleString('ko-KR');
+const pct = (a, b, d = 0) => b ? (a / b * 100).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%' : '-';
+const addDay = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const AREAS = ['검색 영역', '비검색 영역', '외부 채널(오디언스 플러스)'];
+const VIEWS = { camp: '캠페인', item: '상품', cat: '카테고리', kw: '키워드', area: '노출 지면', day: '일자' };
+const S = { preset: '7', brand: '', basis: '1', view: 'camp', sort: 'cost', desc: true, from: '', to: '' };
+let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {};
+const loaded = {};
+let seq = 0;
+
+const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); };
+function loadMonth(ym) {
+  return loaded[ym] ||= get(`data/ads/${ym}.json`).then(j => {
+    Object.assign(CAMPS, j.camps); Object.assign(ITEMS, j.items); Object.assign(ROWS, j.days);
+  }).catch(e => { delete loaded[ym]; throw e; });
+}
+const loadKw = d => loaded['k' + d] ||= get(`data/ads/kw/${d}.json`).then(j => { KW[d] = j; }).catch(e => { delete loaded['k' + d]; throw e; });
+const inRange = (a, b) => DAYS.filter(d => d >= a && d <= b);
+const span = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+
+/* 캠페인명 끝의 (숫자%) = 기준 ROAS */
+const targetOf = name => { const m = [...String(name).matchAll(/(\d{2,5})\s*%/g)].pop(); return m ? +m[1] : 0; };
+const zero = () => ({ imp: 0, clk: 0, cost: 0, ord: 0, rev: 0 });
+function add(t, r, i) {   // r[i..] = 노출,클릭,광고비,주문1,매출1,주문14,매출14
+  const k = S.basis === '14' ? 2 : 0;
+  t.imp += r[i]; t.clk += r[i + 1]; t.cost += r[i + 2]; t.ord += r[i + 3 + k]; t.rev += r[i + 4 + k];
+  return t;
+}
+function pass(r) {
+  const c = CAMPS[r[0]] || ['', ''], it = ITEMS[r[1]] || ['', '', '', ''];
+  if (S.brand && c[1] !== S.brand) return false;
+  if ($('cat').value && (it[2] || '미분류') !== $('cat').value) return false;
+  if ($('owner').value && it[3] !== $('owner').value) return false;
+  const q = $('q').value.trim().toLowerCase();
+  return !q || S.view === 'kw' || `${c[0]} ${it[0]} ${it[1]}`.toLowerCase().includes(q);
+}
+const rowsOf = days => days.flatMap(d => (ROWS[d] || []).filter(pass).map(r => [d, r]));
+
+function group(list) {
+  const m = new Map();
+  for (const [d, r] of list) {
+    const it = ITEMS[r[1]] || ['', '', '', ''];
+    const k = S.view === 'camp' ? r[0] : S.view === 'item' ? r[1] : S.view === 'cat' ? (it[2] || '미분류') : S.view === 'area' ? AREAS[r[2]] : d;
+    let g = m.get(k);
+    if (!g) {
+      g = { ...zero(), key: k, name: k };
+      if (S.view === 'camp') { g.name = (CAMPS[k] || [k])[0]; g.target = targetOf(g.name); }
+      if (S.view === 'item') { g.name = it[0].split(',')[0] + (it[0].includes(',') ? ' · ' + it[0].split(',').slice(-1)[0] : ''); g.full = it[0]; g.sku = it[1]; g.cat = it[2]; g.owner = it[3]; }
+      m.set(k, g);
+    }
+    add(g, r, 3);
+  }
+  return [...m.values()];
+}
+function groupKw(days) {
+  // 키워드 데이터에는 상품이 없으므로 카테고리·담당자 조건은 해당 상품이 있는 캠페인으로 거른다
+  const ok = new Set(rowsOf(days).map(x => x[1][0])), q = $('q').value.trim().toLowerCase(), m = new Map();
+  for (const d of days) for (const r of KW[d] || []) {
+    if (!ok.has(r[0])) continue;
+    if (q && !r[1].toLowerCase().includes(q) && !(CAMPS[r[0]] || [''])[0].toLowerCase().includes(q)) continue;
+    let g = m.get(r[1]);
+    if (!g) m.set(r[1], g = { ...zero(), key: r[1], name: r[1], cs: new Set() });
+    g.cs.add(r[0]); add(g, r, 2);
+  }
+  return [...m.values()].map(g => (g.camps = g.cs.size, g));
+}
+
+function derive(g) {
+  g.roas = g.cost ? g.rev / g.cost * 100 : (g.rev ? Infinity : 0);
+  g.ctr = g.imp ? g.clk / g.imp : 0; g.cpc = g.clk ? g.cost / g.clk : 0; g.cvr = g.clk ? g.ord / g.clk : 0;
+  g.gap = g.target ? g.roas - g.target : null;
+  return g;
+}
+const COLS = [
+  ['cost', '광고비', g => n0(g.cost)], ['rev', '광고매출', g => n0(g.rev)], ['roas', 'ROAS', g => pct(g.rev, g.cost)],
+  ['imp', '노출', g => n0(g.imp)], ['clk', '클릭', g => n0(g.clk)], ['ctr', '클릭률', g => pct(g.clk, g.imp, 2)],
+  ['cpc', 'CPC', g => g.clk ? n0(g.cpc) : '-'], ['ord', '주문', g => n0(g.ord)], ['cvr', '전환율', g => pct(g.ord, g.clk, 1)]];
+
+function renderKpi(cur, prev) {
+  const c = derive(cur), p = prev && derive(prev);
+  const rel = k => p && p[k] ? `이전 기간 대비 ${c[k] >= p[k] ? '+' : ''}${((c[k] / p[k] - 1) * 100).toFixed(1)}%` : '';
+  $('kpis').innerHTML = [['광고비', n0(c.cost) + '원', 'cost'], ['광고매출', n0(c.rev) + '원', 'rev'], ['ROAS', pct(c.rev, c.cost), 'roas'],
+    ['클릭수', n0(c.clk), 'clk'], ['클릭률', pct(c.clk, c.imp, 2), 'ctr'], ['CPC', n0(c.cpc) + '원', 'cpc'], ['전환율', pct(c.ord, c.clk, 1), 'cvr']]
+    .map(([l, v, k]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="c">${rel(k)}</div></div>`).join('');
+}
+function renderCharts(days, list) {
+  const by = Object.fromEntries(days.map(d => [d, zero()]));
+  for (const [d, r] of list) add(by[d], r, 3);
+  const man = v => v >= 1e8 ? (v / 1e8).toFixed(1) + '억' : v >= 1e4 ? n0(v / 1e4) + '만' : n0(v);
+  const defs = [['일별 광고비', g => g.cost, man, v => n0(v) + '원', 'bar'], ['일별 광고매출', g => g.rev, man, v => n0(v) + '원', 'bar'],
+    ['일별 ROAS', g => g.cost ? g.rev / g.cost * 100 : 0, v => n0(v) + '%', v => n0(v) + '%', 'line']];
+  $('charts').innerHTML = defs.map(d => `<div class="chart"><div class="t">${d[0]}</div><svg role="img" aria-label="${d[0]}"></svg><div class="tip"></div></div>`).join('');
+  [...$('charts').children].forEach((el, i) => {
+    const [, f, ax, full, kind] = defs[i], svg = el.querySelector('svg'), tip = el.querySelector('.tip');
+    const W = svg.clientWidth || 400, H = 140, L = 44, B = 18, T = 8, vals = days.map(d => f(by[d]));
+    const raw = Math.max(...vals, 1), mag = 10 ** Math.floor(Math.log10(raw)), top = [1, 1.5, 2, 3, 4, 5, 7.5, 10].map(m => m * mag).find(m => m >= raw);
+    const step = (W - L) / days.length, x = j => L + step * (j + .5), y = v => T + (H - B - T) * (1 - v / top);
+    let h = [0, .5, 1].map(t => `<line x1="${L}" x2="${W}" y1="${y(top * t)}" y2="${y(top * t)}" stroke="#ebe6df"/><text x="${L - 6}" y="${y(top * t) + 3}" text-anchor="end">${ax(top * t)}</text>`).join('');
+    const every = Math.ceil(days.length / Math.max(1, Math.floor((W - L) / 42)));
+    h += days.map((d, j) => j % every ? '' : `<text x="${Math.min(x(j), W - 16)}" y="${H - 4}" text-anchor="middle">${+d.slice(5, 7)}/${+d.slice(8)}</text>`).join('');
+    if (kind === 'bar') {
+      const w = Math.min(28, Math.max(2, step - 2));
+      h += vals.map((v, j) => { const r = Math.min(4, w / 2, y(0) - y(v)), a = x(j) - w / 2;
+        return `<path d="M${a},${y(0)}V${y(v) + r}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}V${y(0)}z" fill="#8b756c"/>`; }).join('');
+    } else {
+      h += `<polyline fill="none" stroke="#8b756c" stroke-width="2" points="${vals.map((v, j) => x(j) + ',' + y(v)).join(' ')}"/>`;
+      if (days.length <= 31) h += vals.map((v, j) => `<circle cx="${x(j)}" cy="${y(v)}" r="4" fill="#8b756c" stroke="#fff" stroke-width="2"/>`).join('');
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = h;
+    svg.onmousemove = e => {
+      const j = Math.max(0, Math.min(days.length - 1, Math.floor((e.offsetX - L) / step)));
+      tip.textContent = `${days[j]}  ${full(vals[j])}`; tip.style.display = 'block'; tip.style.top = '2px';
+      tip.style.left = Math.max(4, Math.min(el.clientWidth - tip.offsetWidth - 4, x(j) + 14 - tip.offsetWidth / 2)) + 'px';
+    };
+    svg.onmouseleave = () => { tip.style.display = 'none'; };
+  });
+}
+function renderTable(gs) {
+  gs.forEach(derive);
+  const isCamp = S.view === 'camp';
+  $('lowWrap').style.display = isCamp ? '' : 'none';
+  if (isCamp && $('low').checked) gs = gs.filter(g => g.target && g.cost && g.gap < 0);
+  const head = [['name', VIEWS[S.view], 1]];
+  if (S.view === 'item') head.push(['sku', 'SKU ID', 1], ['cat', '카테고리', 1], ['owner', '담당자', 1]);
+  if (S.view === 'kw') head.push(['camps', '캠페인 수']);
+  COLS.forEach(c => { head.push([c[0], c[1]]); if (c[0] === 'roas' && isCamp) head.push(['target', '기준 ROAS'], ['gap', '차이']); });
+  if (!head.some(h => h[0] === S.sort)) { S.sort = S.view === 'day' ? 'name' : 'cost'; S.desc = true; }
+  const k = S.sort, sgn = S.desc ? -1 : 1;
+  gs.sort((a, b) => {
+    const x = a[k], y = b[k];
+    if (typeof x === 'string' || typeof y === 'string') return sgn * String(x ?? '').localeCompare(String(y ?? ''), 'ko', { numeric: true });
+    if (x == null || y == null) return (x == null) - (y == null);
+    return x === y ? b.cost - a.cost : sgn * (x < y ? -1 : 1);
+  });
+  $('count').textContent = `${n0(gs.length)}개` + (gs.length > 500 ? ' 중 500개 표시' : '');
+  if (!gs.length) { $('box').innerHTML = '<div class="empty">조건에 맞는 광고 데이터가 없습니다.</div>'; return; }
+  const sum = gs.reduce((t, g) => { for (const c of ['imp', 'clk', 'cost', 'ord', 'rev']) t[c] += g[c]; return t; }, zero());
+  derive(sum); sum.name = '합계';
+  const cell = (g, h) => {
+    if (h[0] === 'name') return `<td class="s name" title="${esc(g.full || g.name)}">${esc(g.name)}</td>`;
+    if (h[2]) return `<td class="s">${esc(g[h[0]] || '')}</td>`;
+    if (h[0] === 'camps') return `<td>${g.camps ? n0(g.camps) : ''}</td>`;
+    if (h[0] === 'target') return `<td>${g.target ? n0(g.target) + '%' : ''}</td>`;
+    if (h[0] === 'gap') return g.target && g.cost ? `<td class="${g.gap < 0 ? 'bad' : 'good'}">${g.gap < 0 ? '▼' : '▲'} ${n0(Math.abs(g.gap))}%p</td>` : '<td></td>';
+    return `<td>${COLS.find(c => c[0] === h[0])[2](g)}</td>`;
+  };
+  $('box').innerHTML = `<table><thead><tr>${head.map(h => `<th tabindex="0" data-k="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (S.desc ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (S.desc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>`
+    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr>${head.map(h => cell(g, h)).join('')}</tr>`).join('') + '</tbody></table>';
+}
+
+function applyPreset() {
+  const last = DAYS[DAYS.length - 1];
+  if (S.preset === 'c') return;
+  S.to = last;
+  if (S.preset === 'm') S.from = last.slice(0, 8) + '01';
+  else if (S.preset === 'pm') { S.to = addDay(last.slice(0, 8) + '01', -1); S.from = S.to.slice(0, 8) + '01'; }
+  else S.from = addDay(last, 1 - S.preset);
+}
+function fillSel(id, label, vals) {
+  const v = $(id).value;
+  $(id).innerHTML = `<option value="">${label}</option>` + [...vals].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ko')).map(x => `<option>${esc(x)}</option>`).join('');
+  $(id).value = v; if ($(id).selectedIndex < 0) $(id).value = '';
+}
+async function render() {
+  const my = ++seq;
+  $('from').value = S.from; $('to').value = S.to;
+  $('basisNote').hidden = S.basis !== '14';
+  const len = span(S.from, S.to), days = inRange(S.from, S.to), prev = inRange(addDay(S.from, -len), addDay(S.from, -1));
+  try {
+    await Promise.all([...new Set([...days, ...prev].map(d => d.slice(0, 7)))].map(loadMonth));
+    if (S.view === 'kw') { if (days.some(d => !KW[d])) $('box').innerHTML = '<div class="empty">키워드 불러오는 중</div>'; await Promise.all(days.map(loadKw)); }
+  } catch (e) { if (my === seq) $('box').innerHTML = `<div class="empty">데이터를 불러오지 못했습니다. (${esc(e.message)})</div>`; return; }
+  if (my !== seq) return;
+  fillSel('cat', '전체 카테고리', new Set(Object.values(ITEMS).map(i => i[2] || '미분류')));
+  fillSel('owner', '전체 담당자', new Set(Object.values(ITEMS).map(i => i[3])));
+  const list = rowsOf(days), tot = l => l.reduce((t, x) => add(t, x[1], 3), zero());
+  renderKpi(tot(list), prev.length === len && days.length === len ? tot(rowsOf(prev)) : null);   // 이전 기간이 전부 있을 때만 비교
+  if (days.length) renderCharts(days, list); else $('charts').innerHTML = '';
+  renderTable(S.view === 'kw' ? groupKw(days) : group(list));
+}
+function seg(id, opts, key, after) {
+  const draw = () => { $(id).innerHTML = opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${S[key] === v}">${l}</button>`).join(''); };
+  $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v; draw(); after && after(); render(); };
+  draw(); return draw;
+}
+const drawPreset = seg('preset', [['1', '최근 1일'], ['7', '7일'], ['14', '14일'], ['30', '30일'], ['m', '당월'], ['pm', '전월']], 'preset', applyPreset);
+seg('brand', [['', '전체'], ['오아', '오아'], ['보아르', '보아르']], 'brand');
+seg('basis', [['1', '1일'], ['14', '14일']], 'basis');
+seg('view', Object.entries(VIEWS), 'view', () => { S.sort = S.view === 'day' ? 'name' : 'cost'; S.desc = true; });
+for (const id of ['from', 'to']) $(id).onchange = () => {
+  if (!$(id).value) { $(id).value = S[id]; return; }
+  S[id] = $(id).value; if (S.from > S.to) S[id === 'from' ? 'to' : 'from'] = S[id];
+  S.preset = 'c'; drawPreset(); render();
+};
+$('cat').onchange = $('owner').onchange = $('low').onchange = render;
+let qt; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(render, 200); };
+const sortBy = e => { const th = e.target.closest('th'); if (!th) return; const k = th.dataset.k; S.desc = S.sort === k ? !S.desc : true; S.sort = k; render(); };
+$('box').onclick = sortBy; $('box').onkeydown = e => { if (e.key === 'Enter') sortBy(e); };
+let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => DAYS.length && render(), 200); }).observe($('charts').parentElement.querySelector('.toolbar'));
+
+(async () => {
+  try {
+    const ix = await get('data/ads/index.json');
+    DAYS = ix.days; if (!DAYS.length) throw new Error('데이터 없음');
+    $('meta').textContent = `${DAYS[0]} ~ ${DAYS[DAYS.length - 1]} · ${ix.updated.replace('T', ' ')} 갱신 · 광고비 VAT 별도 · 오아/보아르 매출 성장 광고`;
+    for (const id of ['from', 'to']) { $(id).min = DAYS[0]; $(id).max = DAYS[DAYS.length - 1]; }
+    applyPreset(); render();
+  } catch (e) { $('meta').textContent = ''; $('box').innerHTML = `<div class="empty">광고 데이터를 불러오지 못했습니다. (${esc(e.message)})</div>`; }
+})();
+</script>
+</body>
+</html>
