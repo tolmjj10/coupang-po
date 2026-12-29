@@ -58,7 +58,9 @@
   .tog::before { content: '▸'; display: inline-block; width: 14px; color: var(--text-hint); }
   .tog[aria-expanded=true]::before { content: '▾'; }
   .tog:hover { text-decoration: underline; }
-  tr.open td { background: var(--sel); font-weight: 600; }
+  tr.open td { background: var(--sel); }
+  tr.sold td { font-weight: 700; }
+  .ks button { font-size: 11.5px; padding: 3px 9px; }
   tr.sub td { font-size: 12px; }
   tr.sub td.name { padding-left: 38px; }
   tr.sub.area td { color: var(--text-hint); }
@@ -107,7 +109,8 @@ const AREAS = ['검색 영역', '비검색 영역', '외부 채널(오디언스 
 const VIEWS = { camp: '캠페인', item: '상품', cat: '카테고리', kw: '키워드', area: '노출 지면', day: '일자' };
 const S = { preset: '7', brand: '', basis: '1', view: 'camp', sort: 'cost', desc: true, from: '', to: '' };
 let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {};
-const loaded = {}, OPEN = new Set(), FULL = new Set();   // 펼친 캠페인, 키워드 전체 보기
+const loaded = {}, OPEN = new Set(), FULL = new Set(), KSORT = {};   // 펼친 캠페인, 키워드 전체 보기, 캠페인별 키워드 정렬
+const KSORTS = { rev: '광고매출순', qty: '판매량순', imp: '노출순' };
 let curDays = [], curGs = [];
 let seq = 0;
 
@@ -123,10 +126,10 @@ const span = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 
 /* 캠페인명 끝의 (숫자%) = 기준 ROAS */
 const targetOf = name => { const m = [...String(name).matchAll(/(\d{2,5})\s*%/g)].pop(); return m ? +m[1] : 0; };
-const zero = () => ({ imp: 0, clk: 0, cost: 0, ord: 0, rev: 0 });
-function add(t, r, i) {   // r[i..] = 노출,클릭,광고비,주문1,매출1,주문14,매출14
+const zero = () => ({ imp: 0, clk: 0, cost: 0, ord: 0, qty: 0, rev: 0 });
+function add(t, r, i) {   // r[i..] = 노출,클릭,광고비,주문1,매출1,주문14,매출14,판매수량1,판매수량14
   const k = S.basis === '14' ? 2 : 0;
-  t.imp += r[i]; t.clk += r[i + 1]; t.cost += r[i + 2]; t.ord += r[i + 3 + k]; t.rev += r[i + 4 + k];
+  t.imp += r[i]; t.clk += r[i + 1]; t.cost += r[i + 2]; t.ord += r[i + 3 + k]; t.rev += r[i + 4 + k]; t.qty += r[i + 7 + k / 2];
   return t;
 }
 function pass(r) {
@@ -168,7 +171,7 @@ function groupKw(days) {
   return [...m.values()].map(g => (g.camps = g.cs.size, g));
 }
 
-/* 캠페인 펼침: 지면 합계 + 키워드(광고매출 내림차순, 매출이 같거나 없으면 광고비 내림차순) */
+/* 캠페인 펼침: 지면 합계 + 키워드(고른 기준 내림차순, 같으면 광고매출 → 광고비 내림차순) */
 function detail(cid) {
   const ar = AREAS.map(name => ({ ...zero(), name })), m = new Map();
   for (const d of curDays) {
@@ -179,7 +182,8 @@ function detail(cid) {
       add(g, r, 2);
     }
   }
-  return { areas: ar.filter(a => a.imp || a.cost || a.rev).map(derive), words: [...m.values()].map(derive).sort((a, b) => b.rev - a.rev || b.cost - a.cost) };
+  const k = KSORT[cid] || 'rev';
+  return { areas: ar.filter(a => a.imp || a.cost || a.rev).map(derive), words: [...m.values()].map(derive).sort((a, b) => b[k] - a[k] || b.rev - a.rev || b.cost - a.cost) };
 }
 function derive(g) {
   g.roas = g.cost ? g.rev / g.cost * 100 : (g.rev ? Infinity : 0);
@@ -190,7 +194,7 @@ function derive(g) {
 const COLS = [
   ['cost', '광고비', g => n0(g.cost)], ['rev', '광고매출', g => n0(g.rev)], ['roas', 'ROAS', g => pct(g.rev, g.cost)],
   ['imp', '노출', g => n0(g.imp)], ['clk', '클릭', g => n0(g.clk)], ['ctr', '클릭률', g => pct(g.clk, g.imp, 2)],
-  ['cpc', 'CPC', g => g.clk ? n0(g.cpc) : '-'], ['ord', '주문', g => n0(g.ord)], ['cvr', '전환율', g => pct(g.ord, g.clk, 1)]];
+  ['cpc', 'CPC', g => g.clk ? n0(g.cpc) : '-'], ['qty', '판매량', g => n0(g.qty)], ['cvr', '전환율', g => pct(g.ord, g.clk, 1)]];
 
 function renderKpi(cur, prev) {
   const c = derive(cur), p = prev && derive(prev);
@@ -250,7 +254,7 @@ function renderTable(gs) {
   });
   $('count').textContent = `${n0(gs.length)}개` + (gs.length > 500 ? ' 중 500개 표시' : '');
   if (!gs.length) { $('box').innerHTML = '<div class="empty">조건에 맞는 광고 데이터가 없습니다.</div>'; return; }
-  const sum = gs.reduce((t, g) => { for (const c of ['imp', 'clk', 'cost', 'ord', 'rev']) t[c] += g[c]; return t; }, zero());
+  const sum = gs.reduce((t, g) => { for (const c of ['imp', 'clk', 'cost', 'ord', 'qty', 'rev']) t[c] += g[c]; return t; }, zero());
   derive(sum); sum.name = '합계';
   const cell = (g, h) => {
     if (h[0] === 'name' && isCamp && g.key) return `<td class="s name" title="${esc(g.name)}"><button type="button" class="tog" data-c="${esc(g.key)}" aria-expanded="${OPEN.has(g.key)}">${esc(g.name)}</button></td>`;
@@ -266,14 +270,16 @@ function renderTable(gs) {
     const line = t => `<tr class="sub"><td class="s name" colspan="${head.length}">${t}</td></tr>`;
     if (curDays.some(d => !KW[d])) return line('키워드 불러오는 중');
     const { areas, words } = detail(g.key), show = FULL.has(g.key) ? words : words.slice(0, 50);
+    const pick = line(`<span class="seg ks" role="group" aria-label="키워드 정렬">${Object.entries(KSORTS).map(([k, l]) => `<button type="button" data-ks="${k}" data-c="${esc(g.key)}" aria-pressed="${(KSORT[g.key] || 'rev') === k}">${l}</button>`).join('')}</span>`);
     const tr = (x, c) => `<tr class="sub ${c}">${head.map(h => cell(x, h)).join('')}</tr>`;
     return areas.map(a => tr({ ...a, name: a.name + ' 합계' }, 'area')).join('')
-      + (words.length ? show.map(w => tr(w, '')).join('') : line('이 기간에 클릭이나 전환이 발생한 검색 키워드가 없습니다.'))
+      + (words.length ? pick + show.map(w => tr(w, w.qty > 0 ? 'sold' : '')).join('') : line('이 기간에 클릭이나 전환이 발생한 검색 키워드가 없습니다.'))
       + (words.length > show.length ? line(`<button type="button" class="link" data-full="${esc(g.key)}">키워드 ${n0(words.length)}개 모두 보기</button>`) : '');
   };
+  const bold = ['camp', 'item', 'kw'].includes(S.view);   // 판매가 있는 캠페인·상품·키워드는 굵게
   const top = $('box').scrollTop;
   $('box').innerHTML = `<table><thead><tr>${head.map(h => `<th tabindex="0" data-k="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (S.desc ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (S.desc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>`
-    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${isCamp && OPEN.has(g.key) ? 'open' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
+    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${isCamp && OPEN.has(g.key) ? 'open ' : ''}${bold && g.qty > 0 ? 'sold' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
   $('box').scrollTop = top;
 }
 
@@ -319,6 +325,13 @@ async function fillOpen() {   // 펼친 캠페인이 있으면 그 기간 키워
 function toggleCamp(e) {
   const f = e.target.closest('[data-full]');
   if (f) { FULL.add(f.dataset.full); renderTable(curGs); return true; }
+  const ks = e.target.closest('[data-ks]');
+  if (ks) {
+    const { ks: k, c } = ks.dataset;
+    KSORT[c] = k; renderTable(curGs);
+    $('box').querySelector(`[data-ks="${k}"][data-c="${c}"]`)?.focus({ preventScroll: true });
+    return true;
+  }
   const b = e.target.closest('tr:not(.sub):not(.sum)')?.querySelector('.tog');
   if (!b) return false;
   const c = b.dataset.c;
