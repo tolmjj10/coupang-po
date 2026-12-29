@@ -663,16 +663,16 @@
         </div>
       </div>
     </div>
-    <iframe id="frame-order" data-src="po.html"></iframe>
-    <iframe id="frame-inbound" data-src="inbound.html"></iframe>
-    <iframe id="frame-new" data-src="newproduct/new.html"></iframe>
-    <iframe id="frame-margin" data-src="margin.html"></iframe>
-    <iframe id="frame-promotion" data-src="promotion/promotion.html"></iframe>
-    <iframe id="frame-price" data-src="price.html"></iframe>
-    <iframe id="frame-sales" data-src="sales.html"></iframe>
-    <iframe id="frame-ads" data-src="ads.html"></iframe>
-    <iframe id="frame-settlement" data-src="settlement.html"></iframe>
-    <iframe id="frame-ppm" data-src="ppm.html"></iframe>
+    <iframe id="frame-order" data-src="/po.html"></iframe>
+    <iframe id="frame-inbound" data-src="/inbound.html?embed=1"></iframe>
+    <iframe id="frame-new" data-src="/newproduct/new.html"></iframe>
+    <iframe id="frame-margin" data-src="/margin.html?embed=1"></iframe>
+    <iframe id="frame-promotion" data-src="/promotion/promotion.html"></iframe>
+    <iframe id="frame-price" data-src="/price.html?embed=1"></iframe>
+    <iframe id="frame-sales" data-src="/sales.html?embed=1"></iframe>
+    <iframe id="frame-ads" data-src="/ads.html?embed=1"></iframe>
+    <iframe id="frame-settlement" data-src="/settlement.html?embed=1"></iframe>
+    <iframe id="frame-ppm" data-src="/ppm.html?embed=1"></iframe>
     <div id="changelog-view" class="changelog-view">
       <div class="changelog-view-inner">
         <div class="changelog-head">
@@ -703,6 +703,16 @@
     settlement: document.getElementById('frame-settlement'),
     ppm:        document.getElementById('frame-ppm')
   };
+
+  // 현재 탭 = 주소 경로 (/ads, /promotion …). 예전 #ads 주소로 들어와도 인식한다.
+  // 경로로 직접 들어온 요청은 functions/_middleware.js 가 이 허브 화면을 돌려준다.
+  function currentTab() {
+    const isTab = t => !!t && (Object.hasOwn(frames, t) || t === 'changelog');
+    const old = location.hash.slice(1);
+    if (isTab(old)) return old;
+    const path = location.pathname.replace(/^\/+|\/+$/g, '');
+    return isTab(path) ? path : '';
+  }
 
   function ensureLoaded(target) {
     const f = frames[target];
@@ -813,7 +823,7 @@
     if (!target && typeof window.__redrawDashChart === 'function') {
       requestAnimationFrame(() => window.__redrawDashChart());
     }
-    try { history.replaceState(null, '', target ? '#' + target : location.pathname); } catch(e) {}
+    try { history.replaceState(null, '', '/' + (target || '')); } catch(e) {}
   }
 
   // 리프(직접 네비게이션하는) 항목
@@ -834,7 +844,7 @@
         closeSubbar();
       } else {
         visibleGroup = name;
-        const currentHash = (location.hash || '').replace('#','');
+        const currentHash = currentTab();
         renderSubbar(name, currentHash, activeView);
         document.querySelectorAll('.nav-group').forEach(g =>
           g.classList.toggle('subbar-open', g.dataset.group === visibleGroup));
@@ -867,11 +877,12 @@
     Object.entries(frames).forEach(([k, f]) => f.classList.toggle('active', k === onlyTarget));
     // 해시 변경이나 showTarget 호출로 다른 탭으로 못 가게 고정
     window.addEventListener('hashchange', () => {
-      try { history.replaceState(null, '', location.pathname + location.search + '#' + onlyTarget); } catch(e) {}
+      try { history.replaceState(null, '', location.pathname + location.search); } catch(e) {}
     });
   } else {
-    const hash = (location.hash || '').replace('#','');
-    showTarget(frames[hash] || hash === 'changelog' ? hash : null);
+    showTarget(currentTab() || null);
+    // 열린 화면에서 예전 #주소를 붙여 넣은 경우
+    window.addEventListener('hashchange', () => { if (location.hash) showTarget(currentTab() || null); });
 
     // 랜딩 진입 후, 아이들 상태에서 나머지 프레임을 백그라운드로 미리 로드해 다음 클릭 시 즉시 표시
     window.addEventListener('load', () => {
@@ -1070,7 +1081,7 @@
        데이터 소스: data/sales-sku/sales-dash.json (oa_ops.mart_sales_daily · partner_name=쿠팡)
        실매출 = sales_amount, 입고매출 = cost_amount */
     let data = []; // 차트에 쓸 6개월 시리즈 (fetch 뒤 채움)
-    fetch('data/sales-sku/sales-dash.json', { cache: 'no-cache' })
+    fetch('/data/sales-sku/sales-dash.json', { cache: 'no-cache' })
       .then(r => r.ok ? r.json() : null)
       .catch(() => null)
       .then(dash => {
@@ -1187,7 +1198,7 @@
         drawChart(data);
         // 서브바가 열려 있으면 트리거 위치에 맞춰 재정렬
         if (visibleGroup) {
-          const currentHash = (location.hash || '').replace('#','');
+          const currentHash = currentTab();
           renderSubbar(visibleGroup, currentHash);
         }
       }, 120);
@@ -1440,7 +1451,7 @@
     });
 
     btn.addEventListener('click', () => {
-      const cur = (location.hash || '').replace('#','');
+      const cur = currentTab();
       if (cur === 'changelog') {
         // 이미 변경 이력 보고 있음 → 이전 탭으로 복원
         showTarget(prevTarget || null);
@@ -1450,7 +1461,7 @@
       }
     });
     document.addEventListener('keydown', e => {
-      const cur = (location.hash || '').replace('#','');
+      const cur = currentTab();
       if (e.key === 'Escape' && cur === 'changelog') {
         showTarget(prevTarget || null);
       }

@@ -218,8 +218,24 @@ function safeNext(nextRaw) {
   return nextRaw;
 }
 
+// 허브 탭 주소 (/ads 등). 브라우저로 직접 열면 메뉴가 있는 허브(index.html)를 준다.
+// 같은 이름의 속 화면(ads.html 등)은 허브의 iframe(?embed=1)이 불러온다.
+const HUB_TABS = new Set(['order', 'inbound', 'new', 'margin', 'promotion', 'price', 'sales', 'ads', 'settlement', 'ppm', 'changelog']);
+
+function isHubTab(request, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+  if (!HUB_TABS.has(url.pathname.replace(/^\/+|\/+$/g, ''))) return false;
+  if (url.searchParams.has('embed')) return false;
+  const dest = request.headers.get('Sec-Fetch-Dest');
+  return !dest || dest === 'document';
+}
+
+function serve({ request, env, next }, url) {
+  return isHubTab(request, url) ? env.ASSETS.fetch(new Request(new URL('/', url), request)) : next();
+}
+
 export async function onRequest(context) {
-  const { request, env, next } = context;
+  const { request, env } = context;
   const url = new URL(request.url);
   const path = url.pathname;
 
@@ -295,13 +311,13 @@ export async function onRequest(context) {
   const ip = getClientIP(request);
   const allowedIPs = parseList(env.ALLOWED_IPS);
   if (ipAllowed(ip, allowedIPs)) {
-    return next();
+    return serve(context, url);
   }
 
   // 2) 쿠키 확인
   const token = getCookie(request, COOKIE_NAME);
   if (await verifyToken(secret, token)) {
-    return next();
+    return serve(context, url);
   }
 
   // 3) 미인증 — API는 401, 그 외는 로그인 화면
