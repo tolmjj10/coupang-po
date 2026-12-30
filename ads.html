@@ -60,6 +60,7 @@
   .tog:hover { text-decoration: underline; }
   tr.open td { background: var(--sel); position: sticky; top: var(--st, 62px); z-index: 2; }
   tr.sold td { font-weight: 700; }
+  tr.type td { background: var(--hover); font-weight: 700; position: sticky; top: 31px; z-index: 3; } tr.type + tr.type td { top: 62px; } tr.type .tog::before { content: '○'; } tr.type.on .tog::before { content: '●'; } tr.type.on td { background: var(--sel); } tr.type:not(.on) td { color: var(--text-hint); }
   tr.nc td { color: var(--neg); }
   tr.sub td { font-size: 12px; }
   tr.sub td.name { padding-left: 38px; }
@@ -95,7 +96,7 @@
     <div class="right">
       <label id="lowWrap"><input type="checkbox" id="low"> 기준 ROAS 미달만</label>
       <span id="count"></span>
-      <input type="search" id="q" placeholder="캠페인 / 상품 / SKU / 키워드 검색" aria-label="검색">
+      <input type="search" id="q" placeholder="캠페인 / 상품 / SKU 검색" aria-label="검색">
     </div>
   </div>
   <div class="box" id="box"></div>
@@ -108,9 +109,9 @@ const n0 = v => Math.round(v).toLocaleString('ko-KR');
 const pct = (a, b, d = 0) => b ? (a / b * 100).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '%' : '-';
 const addDay = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const AREAS = ['검색 영역', '비검색 영역', '외부 채널(오디언스 플러스)'];
-const VIEWS = { camp: '캠페인', item: '상품', cat: '카테고리', kw: '키워드', area: '노출 지면', day: '일자' };
-const S = { preset: '7', brand: '', basis: '1', view: 'camp', sort: 'cost', desc: true, from: '', to: '' };
-let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {};
+const VIEWS = { camp: '캠페인', item: '상품', cat: '카테고리', type: '광고유형', area: '노출 지면', day: '일자' };
+const S = { preset: '7', brand: '', basis: '1', view: 'camp', ty: 'ai', sort: 'cost', desc: true, from: '', to: '' };
+let DAYS = [], CAMPS = {}, ITEMS = {}, ROWS = {}, KW = {}, BIDS = {};
 const loaded = {}, OPEN = new Set(), FULL = new Set(), KSORT = {};   // 펼친 캠페인, 키워드 전체 보기, 캠페인별 키워드 정렬
 const ksort = c => KSORT[c] || { k: 'rev', desc: true };
 let curDays = [], curGs = [];
@@ -128,6 +129,12 @@ const span = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 
 /* 캠페인명 끝의 (숫자%) = 기준 ROAS */
 const targetOf = name => { const m = [...String(name).matchAll(/(\d{2,5})\s*%/g)].pop(); return m ? +m[1] : 0; };
+/* AI(목표 광고수익률) 광고인지: 광고센터 설정값, 조회한 적 없는 지난 캠페인은 이름으로 판단 */
+const isAI = c => { const b = BIDS[c]; return b ? !!(b.ai ?? (b.roas.length && !b.s.length)) : /(^|[^a-z])AI/i.test((CAMPS[c] || [''])[0]); };
+const HI_CPC = 500, nz = k => k.replace(/\s+/g, '').toLowerCase();   // 쿠팡은 띄어쓰기를 구분하지 않는다
+const topH = () => S.view === 'type' ? 93 : 62;   // 위에 고정된 머리글 + 합계 줄 높이
+const campView = () => S.view === 'camp' || S.view === 'type';
+let kwHit = new Set();   // 광고유형 탭에서 검색어가 키워드에 들어 있는 캠페인
 const zero = () => ({ imp: 0, clk: 0, cost: 0, ord: 0, qty: 0, rev: 0 });
 function add(t, r, i) {   // r[i..] = 노출,클릭,광고비,주문1,매출1,주문14,매출14,판매수량1,판매수량14
   const k = S.basis === '14' ? 2 : 0;
@@ -140,7 +147,7 @@ function pass(r) {
   if ($('cat').value && (it[2] || '미분류') !== $('cat').value) return false;
   if ($('owner').value && it[3] !== $('owner').value) return false;
   const q = $('q').value.trim().toLowerCase();
-  return !q || S.view === 'kw' || `${c[0]} ${it[0]} ${it[1]} ${it[4]}`.toLowerCase().includes(q);
+  return !q || (S.view === 'type' && kwHit.has(r[0])) || `${c[0]} ${it[0]} ${it[1]} ${it[4]}`.toLowerCase().includes(q);
 }
 const rowsOf = days => days.flatMap(d => (ROWS[d] || []).filter(pass).map(r => [d, r]));
 
@@ -148,11 +155,11 @@ function group(list) {
   const m = new Map();
   for (const [d, r] of list) {
     const it = ITEMS[r[1]] || ['', '', '', ''];
-    const k = S.view === 'camp' ? r[0] : S.view === 'item' ? (it[1] || r[1]) : S.view === 'cat' ? (it[2] || '미분류') : S.view === 'area' ? AREAS[r[2]] : d;
+    const k = campView() ? r[0] : S.view === 'item' ? (it[1] || r[1]) : S.view === 'cat' ? (it[2] || '미분류') : S.view === 'area' ? AREAS[r[2]] : d;
     let g = m.get(k);
     if (!g) {
       g = { ...zero(), key: k, name: k };
-      if (S.view === 'camp') { g.name = (CAMPS[k] || [k])[0]; g.target = targetOf(g.name); }
+      if (campView()) { g.name = (CAMPS[k] || [k])[0]; g.target = targetOf(g.name); g.ai = isAI(k); g.type = g.ai ? 'AI' : '수동'; }
       if (S.view === 'item') { g.name = it[4] || it[0]; g.full = `${g.name}\n쿠팡 상품명: ${it[0]}`; g.sku = it[1]; g.cat = it[2]; g.owner = it[3]; }
       m.set(k, g);
     }
@@ -160,19 +167,6 @@ function group(list) {
   }
   return [...m.values()];
 }
-function groupKw(days) {
-  // 키워드 데이터에는 상품이 없으므로 카테고리·담당자 조건은 해당 상품이 있는 캠페인으로 거른다
-  const ok = new Set(rowsOf(days).map(x => x[1][0])), q = $('q').value.trim().toLowerCase(), m = new Map();
-  for (const d of days) for (const r of KW[d] || []) {
-    if (!ok.has(r[0])) continue;
-    if (q && !r[1].toLowerCase().includes(q) && !(CAMPS[r[0]] || [''])[0].toLowerCase().includes(q)) continue;
-    let g = m.get(r[1]);
-    if (!g) m.set(r[1], g = { ...zero(), key: r[1], name: r[1], cs: new Set() });
-    g.cs.add(r[0]); add(g, r, 2);
-  }
-  return [...m.values()].map(g => (g.camps = g.cs.size, g));
-}
-
 const noClick = g => !g.clk && !g.qty && !g.rev;
 /* 캠페인 펼침: 지면 합계 + 키워드(키워드 머리글에서 고른 기준, 같으면 광고매출 → 광고비 내림차순) */
 function detail(cid) {
@@ -180,12 +174,13 @@ function detail(cid) {
   for (const d of curDays) {
     for (const r of ROWS[d] || []) if (r[0] === cid) add(ar[r[2]], r, 3);
     for (const r of KW[d] || []) if (r[0] === cid) {
-      let g = m.get(r[1]);
-      if (!g) m.set(r[1], g = { ...zero(), name: r[1] });
-      add(g, r, 2);
+      let g = m.get(nz(r[1]));
+      if (!g) m.set(nz(r[1]), g = { ...zero(), ns: {} });
+      g.ns[r[1]] = (g.ns[r[1]] || 0) + r[4]; add(g, r, 2);
     }
   }
-  const all = [...m.values()].map(derive), cmp = subCmp(cid);
+  const ai = isAI(cid), all = [...m.values()].map(derive), cmp = subCmp(cid);
+  for (const g of all) { const l = Object.keys(g.ns).sort((a, b) => g.ns[b] - g.ns[a]); g.name = l[0]; g.ai = ai; if (l.length > 1) g.full = `${l[0]}\n합친 검색어: ${l.join(', ')}`; }
   return { areas: [ar[1], ar[0], ar[2]].filter(a => a.imp || a.cost || a.rev).map(derive), none: all.filter(noClick).sort(cmp),
     words: all.filter(w => !noClick(w)).sort(cmp) };
 }
@@ -206,6 +201,13 @@ function catItems(cat) {
     add(g, r, 3);
   }
   return [...m.values()].map(derive).sort(subCmp(cat));
+}
+/* 캠페인별로 평균 CPC가 500원 이상인 키워드 수 */
+function hiCounts() {
+  const m = new Map(), n = {};
+  for (const d of curDays) for (const r of KW[d] || []) { const k = r[0] + ' ' + nz(r[1]), x = m.get(k); if (x) { x[1] += r[3]; x[2] += r[4]; } else m.set(k, [r[0], r[3], r[4]]); }
+  for (const [c, clk, cost] of m.values()) if (clk && cost / clk >= HI_CPC) n[c] = (n[c] || 0) + 1;
+  return n;
 }
 function derive(g) {
   g.roas = g.cost ? g.rev / g.cost * 100 : (g.rev ? Infinity : 0);
@@ -259,12 +261,14 @@ function renderCharts(days, list) {
 }
 function renderTable(gs) {
   curGs = gs; gs.forEach(derive);
-  const isCamp = S.view === 'camp', canOpen = isCamp || S.view === 'cat';
+  const isCamp = campView(), isType = S.view === 'type', canOpen = isCamp || S.view === 'cat';
   $('lowWrap').style.display = isCamp ? '' : 'none';
   if (isCamp && $('low').checked) gs = gs.filter(g => g.target && g.cost && g.gap < 0);
-  const head = [['name', VIEWS[S.view], 1]];
+  const head = [['name', S.view === 'type' ? '캠페인' : VIEWS[S.view], 1]];
   if (S.view === 'item') head.push(['sku', 'SKU ID', 1], ['cat', '카테고리', 1], ['owner', '담당자', 1]);
-  if (S.view === 'kw') head.push(['camps', '캠페인 수']);
+  if (S.view === 'camp') head.push(['type', '유형', 1]);
+  const every = gs;
+  if (isType) { gs = gs.filter(g => g.ai === (S.ty === 'ai')); if (S.ty === 'ai') { const n = hiCounts(); gs.forEach(g => { g.hi = n[g.key] || 0; }); head.push(['hi', 'CPC 500원 이상']); } }
   COLS.forEach(c => { head.push([c[0], c[1]]); if (c[0] === 'roas' && isCamp) head.push(['target', '기준 ROAS'], ['gap', '차이']); });
   if (!head.some(h => h[0] === S.sort)) { S.sort = S.view === 'day' ? 'name' : 'cost'; S.desc = true; }
   const k = S.sort, sgn = S.desc ? -1 : 1;
@@ -282,7 +286,8 @@ function renderTable(gs) {
     if (h[0] === 'name' && canOpen && g.key) return `<td class="s name" title="${esc(g.name)}"><button type="button" class="tog" data-c="${esc(g.key)}" aria-expanded="${OPEN.has(g.key)}">${esc(g.name)}</button></td>`;
     if (h[0] === 'name') return `<td class="s name" title="${esc(g.full || g.name)}">${esc(g.name)}</td>`;
     if (h[2]) return `<td class="s">${esc(g[h[0]] || '')}</td>`;
-    if (h[0] === 'camps') return `<td>${g.camps ? n0(g.camps) : ''}</td>`;
+    if (h[0] === 'hi') return `<td class="${g.hi ? 'bad' : ''}">${g.hi == null ? '' : n0(g.hi) + '개'}</td>`;
+    if (h[0] === 'cpc' && g.ai && g.cpc >= HI_CPC) return `<td class="bad" title="AI 광고 CPC 500원 이상">${n0(g.cpc)}</td>`;
     if (h[0] === 'target') return `<td>${g.target ? n0(g.target) + '%' : ''}</td>`;
     if (h[0] === 'gap') return g.target && g.cost ? `<td class="${g.gap < 0 ? 'bad' : 'good'}">${g.gap < 0 ? '▼' : '▲'} ${n0(Math.abs(g.gap))}%p</td>` : '<td></td>';
     return `<td>${COLS.find(c => c[0] === h[0])[2](g)}</td>`;
@@ -291,7 +296,7 @@ function renderTable(gs) {
     if (!canOpen || !OPEN.has(g.key)) return '';
     const line = t => `<tr class="sub"><td class="s name" colspan="${head.length}">${t}</td></tr>`;
     const o = ksort(g.key), pick = `<tr class="sub khead" data-c="${esc(g.key)}">` + head.map(h => {
-      if (h[0] === 'target' || h[0] === 'gap') return '<td></td>';
+      if (['target', 'gap', 'type', 'hi'].includes(h[0])) return '<td></td>';
       const on = h[0] === o.k;
       return `<th tabindex="0" data-ks="${h[0]}" class="${h[2] ? 's name ' : ''}${on ? 'on' : ''}" aria-sort="${on ? (o.desc ? 'descending' : 'ascending') : 'none'}">${h[0] === 'name' ? isCamp ? '키워드' : '상품' : h[1]}${on ? (o.desc ? ' ↓' : ' ↑') : ''}</th>`;
     }).join('') + '</tr>';
@@ -310,10 +315,14 @@ function renderTable(gs) {
       + (none.length ? `<tr class="sub nc"><td class="s name" colspan="${head.length}">클릭 없는 키워드 ${n0(none.length)}개 · 하루 노출 20회 이상</td></tr>` + showN.map(w => tr(w, 'nc')).join('') : '')
       + (none.length > showN.length ? line(`<button type="button" class="link" data-full="${esc(g.key)}">클릭 없는 키워드 ${n0(none.length)}개 모두 보기</button>`) : '');
   };
-  const bold = ['camp', 'item', 'kw'].includes(S.view);   // 판매가 있는 캠페인·상품·키워드는 굵게
+  const bold = campView() || S.view === 'item';   // 판매가 있는 캠페인·상품은 굵게
+  const types = !isType ? '' : [['ai', 'AI 광고'], ['man', '수동 광고']].map(([v, l]) => {
+    const list = every.filter(g => g.ai === (v === 'ai')), t = derive(list.reduce((t, g) => { for (const c of ['imp', 'clk', 'cost', 'ord', 'qty', 'rev']) t[c] += g[c]; return t; }, zero()));
+    return `<tr class="type ${S.ty === v ? 'on' : ''}">${head.map(h => h[0] === 'name' ? `<td class="s name"><button type="button" class="tog" data-ty="${v}" aria-pressed="${S.ty === v}">${l} · 캠페인 ${n0(list.length)}개</button></td>` : h[0] === 'hi' ? '<td></td>' : cell(t, h)).join('')}</tr>`;
+  }).join('')
   const top = $('box').scrollTop;
   $('box').innerHTML = `<table><thead><tr>${head.map(h => `<th tabindex="0" data-k="${h[0]}" class="${h[2] ? 's ' : ''}${h[0] === k ? 'on' : ''}" aria-sort="${h[0] === k ? (S.desc ? 'descending' : 'ascending') : 'none'}">${h[1]}${h[0] === k ? (S.desc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>`
-    + `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>` + gs.slice(0, 500).map(g => `<tr class="${canOpen && OPEN.has(g.key) ? 'open ' : ''}${bold && g.qty > 0 ? 'sold' : ''}${S.view === 'kw' && noClick(g) ? 'nc' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
+    + (types || `<tr class="sum">${head.map(h => cell(sum, h)).join('')}</tr>`) + gs.slice(0, 500).map(g => `<tr class="${canOpen && OPEN.has(g.key) ? 'open ' : ''}${bold && g.qty > 0 ? 'sold' : ''}">${head.map(h => cell(g, h)).join('')}</tr>${sub(g)}`).join('') + '</tbody></table>';
   $('box').scrollTop = top; stick();
 }
 /* 펼친 캠페인명과 키워드 머리글은 그 캠페인을 보는 동안 따라오고, 다음 캠페인이 올라오면 밀려 올라간다 */
@@ -323,7 +332,7 @@ function stick() {
     let n = o.nextElementSibling, h = null;
     while (n && n.classList.contains('sub')) { if (n.classList.contains('khead')) h = n; n = n.nextElementSibling; }
     const oh = o.offsetHeight;
-    return [o, h, oh, Math.min(62, n ? n.offsetTop - top - oh - (h ? h.offsetHeight : 0) : 62)];
+    return [o, h, oh, Math.min(topH(), n ? n.offsetTop - top - oh - (h ? h.offsetHeight : 0) : topH())];
   });
   for (const [o, h, oh, y] of pos) { o.style.setProperty('--st', y + 'px'); if (h) h.style.setProperty('--st', y + oh - 3 + 'px'); }
 }
@@ -348,26 +357,30 @@ async function render() {
   const len = span(S.from, S.to), days = inRange(S.from, S.to), prev = inRange(addDay(S.from, -len), addDay(S.from, -1));
   try {
     await Promise.all([...new Set([...days, ...prev].map(d => d.slice(0, 7)))].map(loadMonth));
-    if (S.view === 'kw') { if (days.some(d => !KW[d])) $('box').innerHTML = '<div class="empty">키워드 불러오는 중</div>'; await Promise.all(days.map(loadKw)); }
+    if (S.view === 'type') { if (days.some(d => !KW[d])) $('box').innerHTML = '<div class="empty">키워드 불러오는 중</div>'; await Promise.all(days.map(loadKw)); }
   } catch (e) { if (my === seq) $('box').innerHTML = `<div class="empty">데이터를 불러오지 못했습니다. (${esc(e.message)})</div>`; return; }
   if (my !== seq) return;
   fillSel('cat', '전체 카테고리', new Set(Object.values(ITEMS).map(i => i[2] || '미분류')));
   fillSel('owner', '전체 담당자', new Set(Object.values(ITEMS).map(i => i[3])));
   curDays = days;
+  const kq = nz($('q').value);
+  kwHit = new Set(S.view === 'type' && kq ? days.flatMap(d => KW[d].filter(r => nz(r[1]).includes(kq)).map(r => r[0])) : []);
   const list = rowsOf(days), tot = l => l.reduce((t, x) => add(t, x[1], 3), zero());
   renderKpi(tot(list), prev.length === len && days.length === len ? tot(rowsOf(prev)) : null);   // 이전 기간이 전부 있을 때만 비교
   if (days.length) renderCharts(days, list); else $('charts').innerHTML = '';
-  renderTable(S.view === 'kw' ? groupKw(days) : group(list));
+  renderTable(group(list));
   fillOpen();
 }
 async function fillOpen() {   // 펼친 캠페인이 있으면 그 기간 키워드를 받아 다시 그림
-  if (S.view !== 'camp' || !curGs.some(g => OPEN.has(g.key)) || curDays.every(d => KW[d])) return;
+  if (!campView() || !curGs.some(g => OPEN.has(g.key)) || curDays.every(d => KW[d])) return;
   const my = seq;
   try { await Promise.all(curDays.map(loadKw)); }
   catch (e) { if (my === seq) { OPEN.clear(); renderTable(group(rowsOf(curDays))); $('count').textContent = '키워드를 불러오지 못했습니다. 다시 눌러 주세요.'; } return; }
   if (my === seq) renderTable(group(rowsOf(curDays)));
 }
 function toggleCamp(e) {
+  const ty = e.target.closest('tr.type')?.querySelector('[data-ty]');
+  if (ty) { S.ty = ty.dataset.ty; renderTable(curGs); $('box').scrollTop = 0; $('box').querySelector(`[data-ty="${S.ty}"]`).focus({ preventScroll: true }); return true; }
   const f = e.target.closest('[data-full]');
   if (f) { FULL.add(f.dataset.full); renderTable(curGs); return true; }
   const ks = e.target.closest('[data-ks]');
@@ -376,7 +389,7 @@ function toggleCamp(e) {
     KSORT[c] = { k, desc: o.k === k ? !o.desc : k !== 'name' };
     renderTable(curGs);
     const h = [...box.querySelectorAll('tr.khead')].find(x => x.dataset.c === c), p = h.previousElementSibling;
-    box.scrollTop = Math.min(box.scrollTop, p.offsetTop + p.offsetHeight - 62 - box.querySelector('tr.open').offsetHeight);   // 따라온 머리글을 누르면 키워드 맨 위부터
+    box.scrollTop = Math.min(box.scrollTop, p.offsetTop + p.offsetHeight - topH() - box.querySelector('tr.open').offsetHeight);   // 따라온 머리글을 누르면 키워드 맨 위부터
     h.querySelector(`[data-ks="${k}"]`).focus({ preventScroll: true });
     return true;
   }
@@ -386,7 +399,7 @@ function toggleCamp(e) {
   OPEN.has(c) ? (OPEN.delete(c), FULL.delete(c)) : OPEN.add(c);
   renderTable(curGs);
   const box = $('box'), t = box.querySelector(`.tog[data-c="${c}"]`);
-  if (t && !OPEN.has(c)) box.scrollTop = Math.min(box.scrollTop, t.closest('tr').offsetTop - 62);   // 따라온 제목을 눌러 접으면 그 자리로
+  if (t && !OPEN.has(c)) box.scrollTop = Math.min(box.scrollTop, t.closest('tr').offsetTop - topH());   // 따라온 제목을 눌러 접으면 그 자리로
   t?.focus({ preventScroll: true });
   fillOpen();
   return true;
@@ -399,7 +412,7 @@ function seg(id, opts, key, after) {
 const drawPreset = seg('preset', [['1', '최근 1일'], ['7', '7일'], ['14', '14일'], ['30', '30일'], ['m', '당월'], ['pm', '전월']], 'preset', applyPreset);
 seg('brand', [['', '전체'], ['오아', '오아'], ['보아르', '보아르']], 'brand');
 seg('basis', [['1', '1일'], ['14', '14일']], 'basis');
-seg('view', Object.entries(VIEWS), 'view', () => { S.sort = S.view === 'day' ? 'name' : 'cost'; S.desc = true; });
+seg('view', Object.entries(VIEWS), 'view', () => { $('q').placeholder = `캠페인 / 상품 / SKU${S.view === 'type' ? ' / 키워드' : ''} 검색`; S.sort = S.view === 'day' ? 'name' : 'cost'; S.desc = true; });
 for (const id of ['from', 'to']) $(id).onchange = () => {
   if (!$(id).value) { $(id).value = S[id]; return; }
   S[id] = $(id).value; if (S.from > S.to) S[id === 'from' ? 'to' : 'from'] = S[id];
@@ -414,7 +427,7 @@ let rt; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => DAYS.
 
 (async () => {
   try {
-    const ix = await get('data/ads/index.json');
+    const [ix] = await Promise.all([get('data/ads/index.json'), get('data/ads/bids.json').then(j => { BIDS = j.camps; }).catch(() => {})]);
     DAYS = ix.days; if (!DAYS.length) throw new Error('데이터 없음');
     $('meta').textContent = `${DAYS[0]} ~ ${DAYS[DAYS.length - 1]} · ${ix.updated.replace('T', ' ')} 갱신 · 광고비 VAT 별도 · 오아/보아르 매출 성장 광고`;
     for (const id of ['from', 'to']) { $(id).min = DAYS[0]; $(id).max = DAYS[DAYS.length - 1]; }

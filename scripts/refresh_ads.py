@@ -12,7 +12,7 @@
 - data/ads/<YYYY-MM>.json     날짜별 [캠페인, 옵션ID, 지면, 노출, 클릭, 광고비, 주문1일, 매출1일, 주문14일, 매출14일, 판매수량1일, 판매수량14일]
 - data/ads/kw/<YYYY-MM-DD>.json  하루치 [캠페인, 키워드, 노출, 클릭, 광고비, 주문1일, 매출1일, 주문14일, 매출14일, 판매수량1일, 판매수량14일] (검색 영역)
   클릭·주문이 있는 키워드 전부 + 클릭 없는 키워드는 하루 노출 KW_MIN_IMP 이상만. 원본(하루 60MB)은 변환 후 삭제
-- data/ads/bids.json  광고센터에 설정된 입찰가 {캠페인: {s:검색, n:비검색, roas:목표 광고수익률, kw:{키워드:[원]}, neg:[제외 키워드]}} — 하루 1회
+- data/ads/bids.json  광고센터에 설정된 입찰가 {캠페인: {ai:AI 광고 1/수동 0, b:일예산, on:켜짐, s:검색, n:비검색, roas:목표 광고수익률, kw:{키워드:[원]}, neg:[제외 키워드]}} — 하루 1회
 """
 import argparse, datetime as dt, json, re, subprocess, sys, urllib.request, warnings
 from pathlib import Path

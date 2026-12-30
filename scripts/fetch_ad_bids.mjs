@@ -2,7 +2,7 @@
  * 쿠팡 광고센터 > 매출 성장 캠페인의 설정 입찰가 조회 (읽기 전용, 설정은 바꾸지 않는다)
  *   캠페인 → 광고그룹(검색·비검색 입찰가, 목표 광고수익률) → 상품 → 등록 키워드별 입찰가·제외 키워드
  * 설정: settlement_files/ads/bids_params.json {camps:[캠페인ID]}  ← scripts/refresh_ads.py 가 만든다
- * 결과: settlement_files/ads/bids_raw.json {camps:{캠페인ID:{s,n,roas,kw,neg}}, fail:[...]}
+ * 결과: settlement_files/ads/bids_raw.json {camps:{캠페인ID:{ai,b,on,s,n,roas,kw,neg}}, fail:[...]}
  * 로그인은 fetch_ads.mjs 가 만들어 둔 세션을 쓰고, 풀려 있으면 광고센터 로그인 버튼까지만 누른다.
  */
 import fs from "node:fs/promises";
@@ -60,8 +60,16 @@ try {
       }
     }
     // s=검색(스마트타겟팅) 입찰가, n=비검색 입찰가, roas=목표 광고수익률. 그룹·상품마다 다르면 여러 값
-    out.camps[cid] = { s: uniq(cpc.map(g => g.smartTargetingPrice ?? g.price)), n: uniq(cpc.map(g => g.price)), roas: uniq(groups.filter(g => g.targetType === "roas").map(g => g.roasTarget)),
+    const i = info[cid];
+    out.camps[cid] = { ...(i && { ai: i.ai, b: i.b, on: i.on }), s: uniq(cpc.map(g => g.smartTargetingPrice ?? g.price)), n: uniq(cpc.map(g => g.price)), roas: uniq(groups.filter(g => g.targetType === "roas").map(g => g.roasTarget)),
       kw: Object.fromEntries(Object.entries(kw).map(([k, v]) => [k, uniq([...v])])), neg: [...neg] };
+  }
+  // 캠페인 목록: ai=AI(목표 광고수익률) 광고 여부, b=일예산, on=지금 켜져 있는지
+  const info = {};
+  for (let p = 0; ; p++) {
+    const { campaigns, pageInfo } = await call("campaigns", { isDeleted: false, pagination: { page: p, size: 100 }, sortedBy: "ID", isSortDesc: true });
+    for (const c of campaigns) info[c.id] = { ai: c.targetType === "roas" ? 1 : 0, b: c.budget || 0, on: c.isActive && !/EXPIRED|ALL_AD_GROUPS/.test(c.servingStatus?.status || "") ? 1 : 0 };
+    if (!pageInfo?.hasNextPage) break;
   }
   const q = [...camps];
   await Promise.all([0, 1, 2].map(async () => {   // 동시에 3개까지만
