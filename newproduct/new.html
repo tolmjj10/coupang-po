@@ -718,17 +718,18 @@
   <div class="stats-row">
     <div class="toolbar-inline" id="mainToolbar">
       <button class="btn primary" onclick="addRow()">＋ 신제품 추가</button>
-      <button class="btn" onclick="saveNow()" title="지금 바로 공유 저장">저장</button>
-      <div class="divider"></div>
+    </div>
+    <div class="stats" id="stats" style="display:none"></div>
+    <div class="toolbar-inline" style="margin-left:auto">
       <button class="btn ghost" id="btnUndo" onclick="doUndo()" title="되돌리기 (Ctrl+Z)" disabled>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
       </button>
       <button class="btn ghost" id="btnRedo" onclick="doRedo()" title="다시하기 (Ctrl+Y)" disabled>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
       </button>
+      <button class="btn" onclick="saveNow()" title="지금 바로 공유 저장">저장</button>
     </div>
-    <div class="stats" id="stats" style="display:none"></div>
-    <input class="search" id="search" style="margin-left:auto" placeholder="담당자 / 상품명 검색" oninput="render()">
+    <input class="search" id="search" placeholder="담당자 / 상품명 검색" oninput="render()">
   </div>
   <div class="alerts" id="alerts"></div>
 

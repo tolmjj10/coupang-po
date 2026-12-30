@@ -328,26 +328,25 @@
     <div class="toolbar">
       <div class="actions">
         <button class="btn primary" id="btnAdd">＋ 행 추가</button>
-        <button class="btn" id="btnSave">저장</button>
         <button class="btn ghost" id="btnReload">새로고침</button>
-        <div class="divider"></div>
+      </div>
+      <div class="search">
+        <input type="file" id="fileUpload" accept=".xlsx,.xls" style="display:none;">
+        <select id="fOwner"><option value="">전체 담당자</option></select>
+        <select id="fStatus"><option value="">전체 상태</option></select>
         <button class="btn ghost" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
         </button>
         <button class="btn ghost" id="btnRedo" title="다시하기 (Ctrl+Y)" disabled>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
         </button>
-      </div>
-      <div class="search">
-        <input type="file" id="fileUpload" accept=".xlsx,.xls" style="display:none;">
+        <button class="btn" id="btnSave">저장</button>
         <button class="btn ghost" id="btnUpload" title="엑셀 업로드 (새로고침 시 반영)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </button>
         <button class="btn ghost" id="btnDownload" title="현재 화면 엑셀 다운로드">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         </button>
-        <select id="fOwner"><option value="">전체 담당자</option></select>
-        <select id="fStatus"><option value="">전체 상태</option></select>
         <input id="fQ" type="search">
       </div>
     </div>
@@ -364,14 +363,14 @@
       <div class="toolbar">
         <div class="actions">
           <button class="btn primary" id="pcAdd">＋ 행 추가</button>
-          <button class="btn" id="pcSave">저장</button>
-          <span id="pcSaveInfo" class="save-info" style="margin-left:6px;font-size:11.5px;color:var(--hint);"></span>
+          <span style="align-self:center;margin-left:6px;font-size:11.5px;color:var(--hint);">SKU# 입력 → 기존값 자동 채움 · 변경 판매가 입력 시 <b style="color:var(--text);">30% 마진</b>으로 매입가 자동 계산 · 완료 체크 시 마진테이블에 반영</span>
         </div>
         <div class="search">
+          <span id="pcSaveInfo" class="save-info" style="margin-left:6px;font-size:11.5px;color:var(--hint);"></span>
+          <button class="btn" id="pcSave">저장</button>
           <button class="btn ghost" id="pcDownload" title="현재 화면 엑셀 다운로드">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
-          <span style="font-size:11.5px;color:var(--hint);">SKU# 입력 → 기존값 자동 채움 · 변경 판매가 입력 시 <b style="color:var(--text);">30% 마진</b>으로 매입가 자동 계산 · 완료 체크 시 마진테이블에 반영</span>
         </div>
       </div>
       <div class="table-wrap">

@@ -576,12 +576,12 @@ td { padding: 9px 11px; vertical-align: middle; }
     <div class="po-toolbar" id="po-toolbar">
       <div class="po-tabs" id="po-tabs"></div>
       <div class="spacer"></div>
+      <button class="toggle-all-btn" id="toggle-all-btn" onclick="toggleAllPO()" style="margin-left:0">▼ 모두 펼치기</button>
       <button class="tb-btn primary" onclick="saveResult('save')">저장</button>
       <button class="icon-btn" onclick="saveResult('export')" title="엑셀 다운로드" aria-label="엑셀 다운로드">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       </button>
       <input type="search" id="search-input" class="tb-search" placeholder="SKU# / 상품명 검색" oninput="renderAll()">
-      <button class="toggle-all-btn" id="toggle-all-btn" onclick="toggleAllPO()" style="margin-left:0">▼ 모두 펼치기</button>
     </div>
     <!-- 레거시 상태 표시 (숨김 유지) -->
     <span class="save-count" id="save-count" style="display:none"></span>

@@ -2456,12 +2456,12 @@ function renderSkuTable(bySku) {
       <div class="result-head">
         <div class="title">SKU 상세</div>
         <div class="sub"></div>
-        <div class="search-wrap">
+        <button class="btn-reset-data" id="sku-toggle-all" style="margin-left:auto;" onclick="toggleAllCats()" title="모두 접기/펼치기 (기타 제외)"></button>
+        <div class="search-wrap" style="margin-left:0;">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" id="sku-search" placeholder="SKU/상품명/브랜드 검색" oninput="setFilterSearch(this.value, event)" oncompositionstart="onSearchCompositionStart()" oncompositionend="onSearchCompositionEnd(this)">
           <button class="clear" id="sku-clear-btn" onclick="clearSearch()" title="지우기" style="display:none;">×</button>
         </div>
-        <button class="btn-reset-data" id="sku-toggle-all" onclick="toggleAllCats()" title="모두 접기/펼치기 (기타 제외)"></button>
       </div>
       <div class="sku-toolbar"><div class="chips"></div></div>
       <div id="sku-table-wrap" style="max-height: calc(100vh - 180px); overflow-y: auto;"></div>`;

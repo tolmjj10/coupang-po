@@ -684,8 +684,10 @@
   <div class="toolbar">
     <div class="tabs" id="tabs"></div>
     <div class="spacer"></div>
-    <button class="btn icon-btn" id="dlBtn" title="엑셀 다운로드" aria-label="엑셀 다운로드" style="display:none;">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <button class="btn primary" id="addBtn">＋ 프로모션 추가</button>
+    <button class="btn" id="reloadBtn" title="마진/VIID·PID 데이터 다시 불러오기">↻ 데이터 갱신</button>
+    <button class="btn icon-btn" id="calBtn" title="달력 보기" aria-label="달력 보기">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
     </button>
     <button class="btn icon-btn" id="undoBtn" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기" disabled>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
@@ -694,11 +696,9 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
     </button>
     <button class="btn" id="saveBtn" title="지금 바로 공유 저장">저장</button>
-    <button class="btn icon-btn" id="calBtn" title="달력 보기" aria-label="달력 보기">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    <button class="btn icon-btn" id="dlBtn" title="엑셀 다운로드" aria-label="엑셀 다운로드" style="display:none;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
     </button>
-    <button class="btn primary" id="addBtn">＋ 프로모션 추가</button>
-    <button class="btn" id="reloadBtn" title="마진/VIID·PID 데이터 다시 불러오기">↻ 데이터 갱신</button>
   </div>
 
   <div class="table-wrap" id="mainWrap">

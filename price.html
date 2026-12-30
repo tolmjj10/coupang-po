@@ -842,13 +842,16 @@
         <div class="site-list" id="catList"></div>
       </div>
     </div>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="btnAddManual" title="오늘 날짜로 수동 컬럼 추가 (직전 판매가 자동 채움)">+ 오늘 추가</button>
+    <button class="btn ghost" id="reload">새로고침</button>
     <button class="btn ghost" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
     </button>
     <button class="btn ghost" id="btnRedo" title="다시하기 (Ctrl+Y)" disabled>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7L21 13"/></svg>
     </button>
-    <div class="spacer"></div>
+    <button class="btn ghost" id="btnSave" title="수동 수정 사항 서버 저장" disabled>저장</button>
     <button class="btn icon-only" id="btnDownload" title="엑셀 다운로드">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -856,9 +859,6 @@
         <line x1="12" y1="15" x2="12" y2="3"/>
       </svg>
     </button>
-    <button class="btn ghost" id="btnAddManual" title="오늘 날짜로 수동 컬럼 추가 (직전 판매가 자동 채움)">+ 오늘 추가</button>
-    <button class="btn ghost" id="btnSave" title="수동 수정 사항 서버 저장" disabled>저장</button>
-    <button class="btn ghost" id="reload">새로고침</button>
     <input class="search" type="search" id="q" placeholder="SKU# / 상품명 검색">
   </div>
 
