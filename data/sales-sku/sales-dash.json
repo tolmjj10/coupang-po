@@ -1,37 +1,37 @@
 {
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-30",
   "source": "mart_sales_daily (실매출) + crawl_coupang_daily.inbound × margin.cost (입고기준 VAT 포함)",
   "current_month": "2026-12",
   "kpi": {
-    "sales_this": 2015104958,
-    "cost_this": 2194698747,
+    "sales_this": 2163798947,
+    "cost_this": 2357734263,
     "sales_ly": 1436370078,
-    "cost_ly": 1472387719
+    "cost_ly": 1472201459
   },
   "trend_6m": [
     {
       "ym": "2026-07",
-      "cost": 1750263940
+      "cost": 1748580699
     },
     {
       "ym": "2026-08",
-      "cost": 2007305521
+      "cost": 2005199443
     },
     {
       "ym": "2026-09",
-      "cost": 1960957517
+      "cost": 1959173977
     },
     {
       "ym": "2026-10",
-      "cost": 2125198154
+      "cost": 2124601720
     },
     {
       "ym": "2026-11",
-      "cost": 1991446018
+      "cost": 1991250780
     },
     {
       "ym": "2026-12",
-      "cost": 2194698747
+      "cost": 2357734263
     }
   ]
 }
