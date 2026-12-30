@@ -633,8 +633,8 @@
     background: #a8691a; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.9);
     pointer-events: none;
   }
-  /* 계약서 번호가 적힌 행 = 실제로 진행한 건 → 줄 전체 연한 회색 */
-  tbody tr.has-contract td, tbody tr.has-contract:hover td { background: #f1f1ef; }
+  /* 프로모션 기간이 지난 행(종료일 < 오늘) → 줄 전체 연한 회색. 계약서 번호 유무와 무관 */
+  tbody tr.is-ended td, tbody tr.is-ended:hover td { background: #f1f1ef; }
   #memoPopover {
     position: fixed;
     z-index: 1000;
@@ -2518,8 +2518,9 @@ window.addEventListener('beforeunload', () => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveMemo(memoText.value); }
   });
 
-  // 계약서 번호 = 메모 안의 7자리 숫자 (SKU 메모, 기획전·체험단은 묶음 메모도 인정)
-  const hasContract = r => [r.memo, r.planMemo, r.expMemo].some(t => /(^|\D)\d{7}(?!\d)/.test(t || ''));
+  // 기간이 지난 행 = 종료일(없으면 시작일)이 오늘보다 이전. 오늘 끝나는 건은 아직 진행 중으로 본다
+  const todayYmd = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  const isEnded = r => { const e = r.endDate || r.date; return /^\d{4}-\d{2}-\d{2}$/.test(e || '') && e < todayYmd(); };
 
   // 렌더 직후 기존 메모가 있는 행에 클래스/툴팁 적용
   const origApply = window.__applyMemoIndicators = () => {
@@ -2527,7 +2528,7 @@ window.addEventListener('beforeunload', () => {
       const tr = inp.closest('tr[data-id]');
       if (!tr) return;
       const row = data.find(r => r.id === tr.dataset.id);
-      tr.classList.toggle('has-contract', !!row && hasContract(row));
+      tr.classList.toggle('is-ended', !!row && isEnded(row));
       const td = inp.closest('td');
       if (!td) return;
       if (row && row.memo) {
